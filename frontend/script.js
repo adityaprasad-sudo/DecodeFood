@@ -532,6 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const benefits = (Array.isArray(analysisData.benefits) ? analysisData.benefits : (analysisData.benefitsList || [])).filter(Boolean);
         const ingredients = (Array.isArray(analysisData.ingredients_list) ? analysisData.ingredients_list : (analysisData.ingredientsList || [])).filter(Boolean);
         const breakdown = Array.isArray(analysisData.score_breakdown) ? analysisData.score_breakdown : [];
+        const quantityGauges = Array.isArray(analysisData.quantity_gauges) ? analysisData.quantity_gauges : [];
         const aiUnavailable = Boolean(analysisData.ai_unavailable);
 
         let tierClass = 'tier-low';
@@ -655,6 +656,82 @@ document.addEventListener('DOMContentLoaded', () => {
                  <span>No notable whole-food or nutrient benefits stood out on this panel.</span>
                </li>`;
 
+        // 3.5 Ingredient & Nutrient Quantity vs. Safe Limit Progress Bars
+        let quantityGaugesHTML = '';
+        if (quantityGauges.length > 0) {
+            const gaugeCardsHTML = quantityGauges.map((g) => {
+                const amt = Math.max(0, Number(g.amount) || 0);
+                const lim = Math.max(0.1, Number(g.safe_limit) || 10);
+                const scaleMax = Math.max(amt * 1.15, lim * 1.45, Number(g.scale_max) || 1);
+                const fillRatio = Math.min(1, amt / scaleMax);
+                const safePct = Math.max(8, Math.min(92, (lim / scaleMax) * 100));
+                const unit = g.unit || 'g';
+                const kind = g.kind === 'good' ? 'good' : 'limit';
+
+                let stateCls = 'is-ok';
+                if (kind === 'limit') {
+                    if (amt > lim * 1.05) stateCls = 'is-over';
+                    else if (amt >= lim * 0.8) stateCls = 'is-warn';
+                } else {
+                    stateCls = amt >= lim ? 'is-ok' : 'is-warn';
+                }
+
+                const limitPrefix = kind === 'good' ? 'TARGET ≥' : 'SAFE ≤';
+                const estTag = g.estimated
+                    ? `<span class="q-est-tag" title="Estimated from ingredient ranking on label">Est.</span>`
+                    : `<span class="q-est-tag" style="background:#D3F9E2;color:#0E693E;">Label</span>`;
+
+                return `
+                    <div class="q-gauge-card" data-fill-ratio="${fillRatio.toFixed(4)}" data-amount="${amt}" title="Click or hover to inspect ${escapeHTML(g.name)}">
+                        <div class="q-gauge-top">
+                            <div class="q-gauge-title-wrap">
+                                <span class="q-gauge-name">${escapeHTML(g.name)}</span>
+                                ${estTag}
+                            </div>
+                            <div class="q-gauge-numbers">
+                                <span class="q-food-pill ${stateCls}">
+                                    THIS FOOD: <span class="q-live-amount">${escapeHTML(amt)}</span>${escapeHTML(unit)}
+                                </span>
+                                <span class="q-limit-pill">${limitPrefix} ${escapeHTML(lim)}${escapeHTML(unit)}</span>
+                            </div>
+                        </div>
+
+                        <div class="q-track-stage">
+                            <div class="q-safe-marker" style="left:${safePct.toFixed(1)}%;">
+                                <span class="q-safe-flag">${limitPrefix} ${escapeHTML(lim)}${escapeHTML(unit)}</span>
+                                <span class="q-safe-line"></span>
+                            </div>
+                            <div class="q-track-outer">
+                                ${kind === 'limit' ? `<div class="q-safe-zone-bg" style="width:${safePct.toFixed(1)}%;"></div>` : ''}
+                                <div class="q-bar-fill ${stateCls}" style="transform:scaleX(${fillRatio.toFixed(4)});"></div>
+                            </div>
+                        </div>
+
+                        <div class="q-gauge-foot">
+                            <span class="q-status-verdict ${stateCls}">${escapeHTML(g.status_label || '')}</span>
+                            ${g.note ? `<span class="q-note-text">${escapeHTML(g.note)}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            quantityGaugesHTML = `
+                <section class="quantity-gauges-section" aria-label="Ingredient and nutrient quantities compared to safe limits">
+                    <div class="quantity-gauges-head">
+                        <h3>Ingredient &amp; Nutrient Quantities vs. Safe Limit</h3>
+                        <div class="quantity-legend" aria-hidden="true">
+                            <span><span class="legend-swatch sw-safe"></span>Within Safe Limit</span>
+                            <span><span class="legend-swatch sw-over"></span>Over Safe Limit</span>
+                            <span><span class="legend-pin-icon"></span>Safe Limit Pin</span>
+                        </div>
+                    </div>
+                    <div class="quantity-gauges-grid">
+                        ${gaugeCardsHTML}
+                    </div>
+                </section>
+            `;
+        }
+
         // 4. Score Breakdown Ledger
         let ledgerHTML = '';
         if (breakdown.length > 0) {
@@ -728,6 +805,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </div>
 
+                    ${quantityGaugesHTML}
+
                     <div class="findings-columns result-stagger-item" style="--result-i:1;">
                         <section class="finding-group" aria-label="Concerns">
                             <h3>Concerns (${concerns.length})</h3>
@@ -768,7 +847,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const barFillEl = document.getElementById('liveScoreBarFill');
             const ringEl    = document.getElementById('liveScoreRingProgress');
             const burstEl   = document.getElementById('scoreConfettiBurst');
-            motion.animateScoreMonolith(numeralEl, barFillEl, score, ringEl, burstEl);
+            motion.animateScoreMonolith(numeralEl, barFillEl, score, ringEl, burstEl, dossierBody);
             motion.enhanceDisclosures(dossierBody);
             motion.initInteractiveTilt(dossierBody);
 

@@ -23,6 +23,7 @@ try:
         ConflictItem,
         ScoreBreakdownItem,
         UserProfile,
+        build_quantity_gauges,
         build_rules_only_fallback,
         evaluate_profile_rules,
         split_ingredients_heuristic,
@@ -33,6 +34,7 @@ except ImportError:
         ConflictItem,
         ScoreBreakdownItem,
         UserProfile,
+        build_quantity_gauges,
         build_rules_only_fallback,
         evaluate_profile_rules,
         split_ingredients_heuristic,
@@ -214,6 +216,7 @@ class LLMAnalysisSchema(BaseModel):
     concerns: List[str] = Field(default_factory=list)
     benefits: List[str] = Field(default_factory=list)
     score_breakdown: List[ScoreBreakdownItem] = Field(default_factory=list)
+    quantity_gauges: List[Dict[str, Any]] = Field(default_factory=list)
 
     @field_validator("score", mode="before")
     @classmethod
@@ -347,6 +350,12 @@ def _merge_hybrid_analysis(
 
     clean_concerns = [sanitize_text(c, 300) for c in llm_data.concerns if sanitize_text(c, 300)]
     clean_benefits = [sanitize_text(b, 300) for b in llm_data.benefits if sanitize_text(b, 300)]
+    gauges = build_quantity_gauges(
+        joined_ingredients,
+        nutrition,
+        profile,
+        llm_data.quantity_gauges,
+    )
 
     return {
         "score": final_score,
@@ -357,6 +366,7 @@ def _merge_hybrid_analysis(
         "benefits": clean_benefits,
         "ingredients_list": clean_ingredients,
         "score_breakdown": breakdown,
+        "quantity_gauges": gauges,
         "score_capped": was_capped or (score_cap is not None and llm_data.score <= score_cap),
         "score_cap_reason": cap_reason,
         "ai_unavailable": False,
@@ -404,11 +414,23 @@ Return ONLY a valid JSON object matching this exact schema (no markdown fences, 
     "score_breakdown": [
         {"label": "Base ingredient quality", "impact": 75, "note": "Whole oats primary ingredient"},
         {"label": "Added maltodextrin & sodium", "impact": -12, "note": "Refined starch + high salt"}
+    ],
+    "quantity_gauges": [
+        {
+            "name": "Sugars (or specific key ingredient e.g. Palm Oil, Salt, Whole Oats)",
+            "amount": 22.5,
+            "safe_limit": 15.0,
+            "unit": "g",
+            "kind": "limit",
+            "estimated": true,
+            "note": "Per 100g (set estimated=false ONLY if printed verbatim on the label)"
+        }
     ]
 }
 Scoring rules:
 - `score` MUST be an integer from 0 to 100.
 - `score_breakdown` items should roughly sum up to `score` (start with a base item, then +/- adjustments for processing, additives, sugar/sodium, and user goals).
+- `quantity_gauges`: include 3 to 5 key ingredient or nutrient quantities per 100g (or % weight) comparing `amount` in this food against a `safe_limit` (`kind: "limit"` for sugar/salt/sat-fat/oils/additives where lower is safer; `kind: "good"` for whole-grain base/protein/fiber where meeting the target is beneficial).
 - Never frame your output as medical advice.
 """
 

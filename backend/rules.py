@@ -45,6 +45,18 @@ class ScoreBreakdownItem(BaseModel):
     note: str
 
 
+class QuantityGaugeItem(BaseModel):
+    name: str
+    amount: float
+    safe_limit: float
+    scale_max: float
+    unit: str = "g/100g"
+    kind: Literal["limit", "good"] = "limit"
+    estimated: bool = False
+    status_label: str = ""
+    note: str = ""
+
+
 ALLERGEN_PATTERNS: Dict[str, Tuple[str, List[str]]] = {
     "peanut": (
         "Peanut",
@@ -411,6 +423,268 @@ def split_ingredients_heuristic(ingredients_text: str) -> List[str]:
     return [p for p in parts if len(p) >= 2][:60]
 
 
+PERCENT_INGREDIENT_RE = re.compile(
+    r"([A-Za-z][A-Za-z0-9\s\-/']{1,42}?)\s*\(\s*(\d{1,2}(?:\.\d+)?)\s*%\s*\)|"
+    r"(\d{1,2}(?:\.\d+)?)\s*%\s*([A-Za-z][A-Za-z0-9\s\-/']{1,42})",
+)
+
+
+def _format_gauge_status(amount: float, safe_limit: float, unit: str, kind: str) -> str:
+    if kind == "good":
+        if amount >= safe_limit:
+            return f"Meets healthy target (≥ {safe_limit:g}{unit})"
+        return f"Below target ({safe_limit:g}{unit} recommended)"
+    # kind == "limit" (stay at or below safe_limit)
+    if safe_limit <= 0:
+        return "Minimize intake"
+    ratio = amount / safe_limit
+    if ratio > 1.05:
+        diff = round(amount - safe_limit, 2)
+        return f"+{diff:g}{unit} over safe limit ({ratio:.1f}×)"
+    if ratio >= 0.8:
+        return "Near upper safe limit"
+    return "Within safe limit"
+
+
+def build_quantity_gauges(
+    ingredients_text: str,
+    nutrition: Optional[Dict[str, Any]] = None,
+    profile: Optional[UserProfile] = None,
+    llm_gauges: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Build ingredient & nutrient quantity gauges comparing what the food contains
+    against safe / recommended per-100g benchmarks (personalized to user goals/diets).
+    """
+    gauges: List[Dict[str, Any]] = []
+    seen_names: set[str] = set()
+
+    goals_set = {g.strip().lower().replace("-", "_").replace(" ", "_") for g in (profile.goals if profile else [])}
+    diets_set = {d.strip().lower().replace("-", "_").replace(" ", "_") for d in (profile.diets if profile else [])}
+
+    sugar_safe = 10.0 if ("less_sugar" in goals_set or "keto" in diets_set or "diabetic_friendly" in diets_set) else 15.0
+    salt_safe = 0.8 if "low_sodium" in diets_set else 1.5
+
+    def _add_gauge(
+        name: str,
+        amount: float,
+        safe_limit: float,
+        unit: str,
+        kind: Literal["limit", "good"] = "limit",
+        estimated: bool = False,
+        note: str = "",
+    ) -> None:
+        key = name.strip().lower()
+        if not key or key in seen_names or len(gauges) >= 6:
+            return
+        clean_amt = round(max(0.0, float(amount)), 2)
+        clean_lim = round(max(0.1, float(safe_limit)), 2)
+        scale_max = round(max(clean_amt * 1.18, clean_lim * 1.65), 2)
+        gauges.append(
+            QuantityGaugeItem(
+                name=name.strip(),
+                amount=clean_amt,
+                safe_limit=clean_lim,
+                scale_max=scale_max,
+                unit=unit,
+                kind=kind,
+                estimated=estimated,
+                status_label=_format_gauge_status(clean_amt, clean_lim, unit, kind),
+                note=note,
+            ).model_dump()
+        )
+        seen_names.add(key)
+
+    # 1. Exact Per-100g Nutrition Facts (from Open Food Facts or user entry)
+    if isinstance(nutrition, dict):
+        if isinstance(nutrition.get("sugars_100g"), (int, float)):
+            _add_gauge(
+                "Sugars",
+                float(nutrition["sugars_100g"]),
+                sugar_safe,
+                "g",
+                kind="limit",
+                estimated=False,
+                note="Per 100g · Personalized low-sugar cap" if sugar_safe < 15.0 else "Per 100g · Everyday safe cap",
+            )
+        if isinstance(nutrition.get("saturated_fat_100g"), (int, float)):
+            _add_gauge(
+                "Saturated Fat",
+                float(nutrition["saturated_fat_100g"]),
+                5.0,
+                "g",
+                kind="limit",
+                estimated=False,
+                note="Per 100g · High sat-fat threshold is 5g",
+            )
+        elif isinstance(nutrition.get("fat_100g"), (int, float)):
+            _add_gauge(
+                "Total Fat",
+                float(nutrition["fat_100g"]),
+                17.5,
+                "g",
+                kind="limit",
+                estimated=False,
+                note="Per 100g · Moderate fat ceiling",
+            )
+        if isinstance(nutrition.get("salt_100g"), (int, float)):
+            _add_gauge(
+                "Salt (Sodium)",
+                float(nutrition["salt_100g"]),
+                salt_safe,
+                "g",
+                kind="limit",
+                estimated=False,
+                note="Per 100g · Low-sodium diet cap" if salt_safe < 1.5 else "Per 100g · High-salt threshold is 1.5g",
+            )
+        if isinstance(nutrition.get("proteins_100g"), (int, float)):
+            _add_gauge(
+                "Protein",
+                float(nutrition["proteins_100g"]),
+                10.0,
+                "g",
+                kind="good",
+                estimated=False,
+                note="Per 100g · Target for good protein density",
+            )
+        if isinstance(nutrition.get("fiber_100g"), (int, float)):
+            _add_gauge(
+                "Dietary Fiber",
+                float(nutrition["fiber_100g"]),
+                6.0,
+                "g",
+                kind="good",
+                estimated=False,
+                note="Per 100g · High-fiber benchmark",
+            )
+
+    # 2. Explicitly Printed Ingredient Percentages on the Label (e.g. "Wholegrain oats (70%)")
+    if ingredients_text:
+        for match in PERCENT_INGREDIENT_RE.finditer(ingredients_text):
+            raw_name = (match.group(1) or match.group(4) or "").strip(" ,;-(")
+            raw_pct = match.group(2) or match.group(3)
+            if not raw_name or not raw_pct:
+                continue
+            pct_val = float(raw_pct)
+            if pct_val <= 0 or pct_val > 100:
+                continue
+            lower_n = raw_name.lower()
+            if any(k in lower_n for k in ("sugar", "syrup", "glucose", "maltodextrin", "fructose", "dextrose")):
+                _add_gauge(
+                    f"{raw_name.title()} (Label %)",
+                    pct_val,
+                    sugar_safe,
+                    "%",
+                    kind="limit",
+                    estimated=False,
+                    note="Declared % weight in formula",
+                )
+            elif any(k in lower_n for k in ("palm", "oil", "butter", "fat", "shortening")):
+                _add_gauge(
+                    f"{raw_name.title()} (Label %)",
+                    pct_val,
+                    12.0,
+                    "%",
+                    kind="limit",
+                    estimated=False,
+                    note="Declared added oil/fat % in formula",
+                )
+            elif any(k in lower_n for k in ("salt", "sodium")):
+                _add_gauge(
+                    f"{raw_name.title()} (Label %)",
+                    pct_val,
+                    salt_safe,
+                    "%",
+                    kind="limit",
+                    estimated=False,
+                    note="Declared salt % in formula",
+                )
+            else:
+                _add_gauge(
+                    f"{raw_name.title()} (Base %)",
+                    pct_val,
+                    50.0,
+                    "%",
+                    kind="good",
+                    estimated=False,
+                    note="Declared primary ingredient share",
+                )
+
+    # 3. Merge LLM-extracted / estimated ingredient gauges (useful for photo scans or unlabelled % items)
+    if isinstance(llm_gauges, list):
+        for item in llm_gauges:
+            if not isinstance(item, dict) or not item.get("name"):
+                continue
+            try:
+                amt = float(item.get("amount", 0))
+                lim = float(item.get("safe_limit", 15))
+            except (TypeError, ValueError):
+                continue
+            raw_kind = str(item.get("kind") or "limit").lower()
+            kind_val: Literal["limit", "good"] = "good" if raw_kind == "good" else "limit"
+            unit_val = str(item.get("unit") or "g").strip()[:12] or "g"
+            _add_gauge(
+                str(item["name"])[:50],
+                amt,
+                lim,
+                unit_val,
+                kind=kind_val,
+                estimated=bool(item.get("estimated", True)),
+                note=str(item.get("note") or "Estimated per 100g from ingredient order")[:100],
+            )
+
+    # 4. Deterministic heuristic fallback if neither nutrition nor printed % nor LLM gauges existed
+    if not gauges and ingredients_text:
+        parts = split_ingredients_heuristic(ingredients_text)
+        # Food labels list ingredients in descending order by weight — estimate top markers transparently
+        for idx, part in enumerate(parts[:5]):
+            est_share = round(max(4.0, 44.0 / (idx + 1)), 1)
+            plower = part.lower()
+            if any(k in plower for k in ("sugar", "syrup", "maltodextrin", "glucose", "jaggery", "honey")):
+                _add_gauge(
+                    "Added Sugars / Starch",
+                    est_share,
+                    sugar_safe,
+                    "g",
+                    kind="limit",
+                    estimated=True,
+                    note=f"Est. per 100g (ranked #{idx + 1} on label)",
+                )
+            elif any(k in plower for k in ("palm oil", "palmolein", "hydrogenated", "vegetable oil")):
+                _add_gauge(
+                    "Added Oils / Fats",
+                    min(28.0, est_share),
+                    12.0,
+                    "g",
+                    kind="limit",
+                    estimated=True,
+                    note=f"Est. per 100g (ranked #{idx + 1} on label)",
+                )
+            elif "salt" in plower:
+                _add_gauge(
+                    "Salt (Sodium)",
+                    1.6 if idx <= 3 else 0.9,
+                    salt_safe,
+                    "g",
+                    kind="limit",
+                    estimated=True,
+                    note="Est. per 100g from ingredient position",
+                )
+            elif idx == 0:
+                clean_primary = re.sub(r"\([^)]*\)", "", part).strip().title()[:34] or "Primary Ingredient"
+                _add_gauge(
+                    f"{clean_primary} (Main Base)",
+                    est_share,
+                    50.0,
+                    "%",
+                    kind="good",
+                    estimated=True,
+                    note="Est. share as #1 listed ingredient",
+                )
+
+    return gauges
+
+
 def build_rules_only_fallback(
     ingredients_text: str,
     allergens_text: str = "",
@@ -547,6 +821,7 @@ def build_rules_only_fallback(
         "benefits": benefits,
         "ingredients_list": split_ingredients_heuristic(ingredients_text),
         "score_breakdown": breakdown,
+        "quantity_gauges": build_quantity_gauges(ingredients_text, nutrition, profile),
         "score_capped": score_cap is not None,
         "score_cap_reason": cap_reason,
         "ai_unavailable": True,
