@@ -1,3 +1,6 @@
+* {
+  -webkit-tap-highlight-color: transparent;
+}
 :root {
     --paper: #F7F5F0;
     --sheet: #FFFFFF;
@@ -135,9 +138,6 @@ a:hover {
     left: var(--sp-4);
 }
 
-/* ==========================================================================
-   LIVE SCROLLING TICKER TAPE (HACK CLUB ZINE BAR)
-   ========================================================================== */
 .ticker-wrap {
     background-color: var(--ink);
     color: var(--sheet);

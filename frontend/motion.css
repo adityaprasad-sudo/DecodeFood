@@ -1,14 +1,6 @@
-/* ==========================================================================
-   DECODEFOOD — FLUID & SPRING MOTION SYSTEM (frontend/motion.css)
-   --------------------------------------------------------------------------
-   Hack Club–inspired playful, fluid, high-60fps kinetic motion:
-   - Tactile neo-brutalist button lift & physical depression
-   - Spring-physics die-cut stickers, logo wiggle, and rubber-stamp slam
-   - Self-drawing hand-sketched SVG marker underline & radial score gauge
-   - Continuous GPU ticker marquee & idle mini-scanner sweep
-   - Confetti sparkle burst for clean scores; instant 0ms alert for conflicts
-   ========================================================================== */
-
+* {
+  -webkit-tap-highlight-color: transparent;
+}
 :root {
     --dur-fast: 160ms;
     --dur-base: 320ms;
