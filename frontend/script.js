@@ -1,380 +1,1246 @@
-//NOTE: This Javascript is written with the help of claude because i am not really good in 
-// javascript so to fix bugs and make it seamless and easy to understand claude has been 
-// used PLease dont cuss me if something is off.
-
 document.addEventListener('DOMContentLoaded', () => {
-    const BACKEND_IMAGE_API = "https://ambitiouspotato-backendforfooddecoder.hf.space/analyze";
-    const BACKEND_TEXT_API  = "https://ambitiouspotato-backendforfooddecoder.hf.space/analyzetext";
-    const DUMMY_API_KEY     = "shiggaapi";
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const API_BASE = window.FOODDECODER_API_BASE || (
+        isLocalHost
+            ? 'http://127.0.0.1:7860'
+            : 'https://ambitiouspotato-backendforfooddecoder.hf.space'
+    );
 
-    const blob = document.getElementById('blob');
-    document.addEventListener('mousemove', (e) => {
-        const {clientX: x, clientY: y} = e;
-        blob.animate({
-            left: `${x}px`,
-            top: `${y}px`
-        }, { duration: 3000, fill: "forwards" });
-    });
+    const BACKEND_IMAGE_API   = `${API_BASE}/analyze`;
+    const BACKEND_TEXT_API    = `${API_BASE}/analyzetext`;
+    const BACKEND_PRODUCTS    = `${API_BASE}/products`;
+    const BACKEND_OCR_API     = `${API_BASE}/products/extract-ingredients`;
+    const MAX_UPLOAD_BYTES    = 5 * 1024 * 1024;
+    const PROFILE_STORAGE_KEY = 'decodefood_dietary_profile_v1';
 
-    const navbar = document.getElementById('navbar');
-    window.addEventListener('scroll', () => {
-        navbar.classList.toggle('scrolled', window.scrollY > 50);
-    });
+    const ALLERGY_OPTIONS = [
+        { id: 'peanut',    label: 'Peanut' },
+        { id: 'tree_nut',  label: 'Tree Nut' },
+        { id: 'milk',      label: 'Milk / Dairy' },
+        { id: 'egg',       label: 'Egg' },
+        { id: 'gluten',    label: 'Gluten / Wheat' },
+        { id: 'soy',       label: 'Soy' },
+        { id: 'shellfish', label: 'Shellfish' },
+        { id: 'fish',      label: 'Fish' },
+        { id: 'sesame',    label: 'Sesame' },
+        { id: 'mustard',   label: 'Mustard' },
+        { id: 'sulfites',  label: 'Sulfites' },
+    ];
 
-    const scrollObserver = new IntersectionObserver((entries, observer) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                observer.unobserve(entry.target);
-            }
+    const DIET_OPTIONS = [
+        { id: 'vegetarian',        label: 'Vegetarian' },
+        { id: 'vegan',             label: 'Vegan' },
+        { id: 'jain',              label: 'Jain' },
+        { id: 'halal',             label: 'Halal' },
+        { id: 'kosher',            label: 'Kosher' },
+        { id: 'keto',              label: 'Keto' },
+        { id: 'low_sodium',        label: 'Low-Sodium' },
+        { id: 'diabetic_friendly', label: 'Diabetic-Friendly' },
+        { id: 'gluten_free',       label: 'Gluten-Free' },
+    ];
+
+    const GOAL_OPTIONS = [
+        { id: 'less_sugar',      label: 'Less Sugar' },
+        { id: 'less_processed',  label: 'Less Processed' },
+        { id: 'high_protein',    label: 'High Protein' },
+        { id: 'low_calorie',     label: 'Lower Calorie' },
+        { id: 'high_fiber',      label: 'More Fiber' },
+        { id: 'clean_additives', label: 'Fewer Additives' },
+    ];
+
+    // --- Mobile Menu Toggle ---
+    const navToggle = document.getElementById('navToggle');
+    const navLinks  = document.getElementById('navLinks');
+    if (navToggle && navLinks) {
+        navToggle.addEventListener('click', () => {
+            const isOpen = navLinks.classList.toggle('open');
+            navToggle.setAttribute('aria-expanded', String(isOpen));
         });
-    }, { threshold: 0.15 });
-    document.querySelectorAll('.fade-in-up').forEach(el => scrollObserver.observe(el));
-    
-    const tiltCont = document.getElementById('tiltcont');
-    const tiltstack = document.getElementById('tiltstack');
-    if (tiltCont && tiltstack) {
-        tiltCont.addEventListener('mousemove', (e) => {
-            const rect = tiltCont.getBoundingClientRect();
-            const x = e.clientX - rect.left - rect.width / 2;
-            const y = e.clientY - rect.top - rect.height / 2;
-            
-            const rotateX = (y / rect.height) * -15; 
-            const rotateY = (x / rect.width) * 15;  
-            
-            tiltstack.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
-        });
-
-        tiltCont.addEventListener('mouseleave', () => {
-            tiltstack.style.transform = `rotateX(0deg) rotateY(0deg)`;
-            tiltstack.style.transition = 'transform 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
-        });
-
-        tiltCont.addEventListener('mouseenter', () => {
-            tiltstack.style.transition = 'transform 0.1s ease-out';
+        navLinks.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => {
+                navLinks.classList.remove('open');
+                navToggle.setAttribute('aria-expanded', 'false');
+            });
         });
     }
 
-    document.querySelectorAll('.playcard').forEach(card => {
-        const glare = card.querySelector('.glare');
-        card.addEventListener('mousemove', (e) => {
-            const rect = card.getBoundingClientRect();
-            const x = e.clientX - rect.left, y = e.clientY - rect.top;
-            const rx = ((y - rect.height/2) / (rect.height/2)) * -10;
-            const ry = ((x - rect.width/2)  / (rect.width/2))  * 10;
-            card.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) scale3d(1.02,1.02,1.02)`;
-            if (glare) glare.style.background = `radial-gradient(circle at ${x}px ${y}px, rgba(255,255,255,0.4), transparent 60%)`;
-        });
-        card.addEventListener('mouseleave', () => {
-            card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0) scale3d(1,1,1)';
-            if (glare) glare.style.opacity = '0';
-            card.style.transition = 'transform 0.5s ease-out';
-            setTimeout(() => card.style.transition = 'transform 0.1s ease-out', 500);
-        });
-    });
+    // --- Keyboard activation for file-input labels ---
+    const makeLabelKeyboardAccessible = (labelId, inputId) => {
+        const lbl = document.getElementById(labelId);
+        const inp = document.getElementById(inputId);
+        if (lbl && inp) {
+            lbl.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    inp.click();
+                }
+            });
+        }
+    };
+    makeLabelKeyboardAccessible('photoUploadLabel', 'imageInput');
+    makeLabelKeyboardAccessible('importPrefsLabel', 'importPrefsInput');
 
-    document.querySelectorAll('.magnetic').forEach(btn => {
-        btn.addEventListener('mousemove', (e) => {
-            const rect = btn.getBoundingClientRect();
-            const x = e.clientX - rect.left - rect.width  / 2;
-            const y = e.clientY - rect.top  - rect.height / 2;
-            btn.style.transform = `translate(${x * 0.3}px, ${y * 0.3}px)`;
-        });
-        btn.addEventListener('mouseleave', () => btn.style.transform = 'translate(0,0) scale(1)');
-    });
+    // --- Offline state tracking ---
+    const offlineBanner = document.getElementById('networkOfflineBanner');
+    const syncNetworkBanner = () => {
+        if (offlineBanner) {
+            offlineBanner.hidden = navigator.onLine;
+        }
+    };
+    window.addEventListener('online', syncNetworkBanner);
+    window.addEventListener('offline', syncNetworkBanner);
+    syncNetworkBanner();
 
-    const openBtn      = document.getElementById('openScannerBtn');
-    const closeBtn     = document.getElementById('closeScannerBtn');
-    const modal        = document.getElementById('scannerModal');
-    const viewport     = document.querySelector('.donottouch');
-    const statusText   = document.getElementById('scannerStatus');
-    const mockResults  = document.getElementById('mockResults');
-    const imageInput   = document.getElementById('imageInput');
-    const processingUI = document.getElementById('processingUI');
+    // --- HTML Escaping & Text Formatting ---
+    const escapeHTML = (value) => {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    };
 
-    let html5QrCode = null;
-
-    const formatAIText = (text) => {
-        if (!text) return "No summary provided.";
-        return text
-            .replace(/\*\*(.*?)\*\*/g, '<strong style="color:var(--text-dark);font-weight:700;">$1</strong>')
+    const formatProse = (text) => {
+        if (!text) return 'No summary provided.';
+        return escapeHTML(text)
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\*(.*?)\*/g, '<em>$1</em>');
     };
 
-    const showError = (title, message, icon = '😕') => {
-        viewport.style.display    = 'none';
-        processingUI.classList.remove('active');
-        mockResults.classList.add('show');
+    // --- Dietary Profile Store (localStorage) ---
+    const emptyProfile = () => ({
+        allergies: [],
+        diets: [],
+        avoid_ingredients: [],
+        goals: [],
+    });
 
-        mockResults.innerHTML = `
-            <div style="
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                padding: 30px 10px 10px;
-                text-align: center;
-            ">
-                <div style="
-                    font-size: 3.5rem;
-                    margin-bottom: 20px;
-                    animation: fadeUp 0.4s ease;
-                ">${icon}</div>
-
-                <h3 style="
-                    font-size: 1.3rem;
-                    font-weight: 700;
-                    letter-spacing: -0.02em;
-                    margin-bottom: 10px;
-                    color: var(--text-dark);
-                ">${title}</h3>
-
-                <p style="
-                    font-size: 0.95rem;
-                    color: var(--text-muted);
-                    line-height: 1.6;
-                    max-width: 280px;
-                    margin-bottom: 30px;
-                ">${message}</p>
-
-                <div style="width: 100%; display: flex; flex-direction: column; gap: 12px;">
-                    <button
-                        class="primebtn"
-                        id="retryBtn"
-                        style="width:100%;"
-                    >Try Again</button>
-                    <label
-                        for="imageInput"
-                        class="secondbtn"
-                        style="width:100%; cursor:pointer;"
-                    >Upload a Photo Instead</label>
-                </div>
-            </div>
-        `;
-
-        document.getElementById('retryBtn').addEventListener('click', startScanningSequence);
+    const sanitizeStringArray = (arr, maxItems = 40, maxLen = 80) => {
+        if (!Array.isArray(arr)) return [];
+        const out = [];
+        for (const raw of arr) {
+            const cleaned = String(raw ?? '').replace(/<[^>]*>/g, '').trim().slice(0, maxLen);
+            if (cleaned && !out.includes(cleaned)) out.push(cleaned);
+            if (out.length >= maxItems) break;
+        }
+        return out;
     };
 
-    const generateInteractiveReport = (healthsum, ingredientsList, issuesList, benefitsList, healthScore) => {
-        modal.querySelector('.scancontainer').scrollTop = 0;
+    const loadProfile = () => {
+        try {
+            const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+            if (!raw) return emptyProfile();
+            const parsed = JSON.parse(raw);
+            return {
+                allergies: sanitizeStringArray(parsed.allergies, 25, 60),
+                diets: sanitizeStringArray(parsed.diets, 20, 60),
+                avoid_ingredients: sanitizeStringArray(parsed.avoid_ingredients, 50, 80),
+                goals: sanitizeStringArray(parsed.goals, 20, 60),
+            };
+        } catch {
+            return emptyProfile();
+        }
+    };
 
-        const safeIngredients = Array.isArray(ingredientsList) ? ingredientsList : [ingredientsList];
-        const safeIssues      = Array.isArray(issuesList)      ? issuesList      : [issuesList];
-        const safeBenefits    = Array.isArray(benefitsList)    ? benefitsList    : [benefitsList];
+    const countProfileRules = (p) => (
+        (p.allergies?.length || 0) +
+        (p.diets?.length || 0) +
+        (p.avoid_ingredients?.length || 0) +
+        (p.goals?.length || 0)
+    );
 
-        const ingredientsHTML = safeIngredients.map(i => `<li style="margin-bottom:4px;">${i}</li>`).join('');
+    let lastInspectedProduct = null;
 
-        const pillStyle = (bg) => `
-            display: block;
-            width: 100%;
-            background: ${bg};
-            color: white;
-            border-radius: 12px;
-            padding: 10px 14px;
-            font-size: 0.85rem;
-            font-weight: 500;
-            line-height: 1.5;
-            margin-bottom: 8px;
-            word-break: break-word;
-            white-space: normal;
-            box-sizing: border-box;
-        `;
+    const updateProfileIndicators = (profile = loadProfile(), animateBadge = false) => {
+        const navCount = document.getElementById('navPrefCount');
+        const heroSummary = document.getElementById('heroPrefSummary');
+        const total = countProfileRules(profile);
 
-        const issuesHTML = safeIssues.length > 0 && safeIssues[0] !== ""
-            ? safeIssues.map(i => `<div style="${pillStyle('#ff9500')}">⚠️ ${i}</div>`).join('')
-            : `<div style="${pillStyle('#34c759')}">✅ No major issues detected</div>`;
+        if (navCount) {
+            const prevText = navCount.textContent;
+            navCount.textContent = String(total);
+            navCount.hidden = total === 0;
+            if (animateBadge && total > 0 && prevText !== String(total)) {
+                navCount.classList.remove('badge-updated');
+                void navCount.offsetWidth;
+                navCount.classList.add('badge-updated');
+            }
+        }
+        if (heroSummary) {
+            if (total === 0) {
+                heroSummary.textContent = 'No restrictions set — general scoring';
+            } else {
+                const segments = [];
+                if (profile.allergies.length) segments.push(`${profile.allergies.length} allerg${profile.allergies.length === 1 ? 'y' : 'ies'}`);
+                if (profile.diets.length) segments.push(`${profile.diets.length} diet${profile.diets.length === 1 ? '' : 's'}`);
+                if (profile.avoid_ingredients.length) segments.push(`${profile.avoid_ingredients.length} avoided`);
+                if (profile.goals.length) segments.push(`${profile.goals.length} goal${profile.goals.length === 1 ? '' : 's'}`);
+                heroSummary.textContent = segments.join(' · ');
+            }
+        }
+    };
 
-        const benefitsHTML = safeBenefits.length > 0 && safeBenefits[0] !== ""
-            ? safeBenefits.map(b => `<div style="${pillStyle('#34c759')}">✨ ${b}</div>`).join('')
-            : `<p style="font-size:0.85rem;color:#86868b;">No notable health benefits found.</p>`;
+    const saveProfileToStorage = (profile) => {
+        const clean = {
+            allergies: sanitizeStringArray(profile.allergies, 25, 60),
+            diets: sanitizeStringArray(profile.diets, 20, 60),
+            avoid_ingredients: sanitizeStringArray(profile.avoid_ingredients, 50, 80),
+            goals: sanitizeStringArray(profile.goals, 20, 60),
+        };
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(clean));
+        updateProfileIndicators(clean, true);
+        return clean;
+    };
 
-        let scoreColor = "#ff3b30";
-        if (healthScore >= 7) scoreColor = "#34c759";
-        else if (healthScore >= 4) scoreColor = "#ff9500";
+    // --- Accessible Modal Management (Focus Restore & Escape Key) ---
+    let lastFocusedBeforeModal = null;
 
-        mockResults.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;">
-                <div>
-                    <h3 style="font-size:1.5rem;margin-bottom:5px;letter-spacing:-0.02em;">Analysis Complete</h3>
-                    <p style="color:#86868b;font-size:0.9rem;">Powered by Ai models</p>
-                </div>
-                <div style="text-align:right;background:#f5f5f7;padding:10px 15px;border-radius:16px;">
-                    <span style="font-size:0.7rem;color:#86868b;text-transform:uppercase;font-weight:700;display:block;margin-bottom:2px;">Health Score</span>
-                    <span style="font-size:2.2rem;font-weight:800;color:${scoreColor};line-height:1;letter-spacing:-0.05em;">${healthScore}</span>
-                    <span style="font-size:1rem;color:#86868b;font-weight:600;">/10</span>
-                </div>
-            </div>
+    const openOverlayModal = (overlayEl, focusSelector) => {
+        if (!overlayEl) return;
+        lastFocusedBeforeModal = document.activeElement;
+        overlayEl.classList.add('open');
+        overlayEl.setAttribute('aria-hidden', 'false');
+        const sheet = overlayEl.querySelector('.modal-sheet');
+        if (sheet) sheet.scrollTop = 0;
+        const target = overlayEl.querySelector(focusSelector) || overlayEl.querySelector('button');
+        if (target) setTimeout(() => target.focus({ preventScroll: true }), 20);
+    };
 
-            <div style="background:var(--bg-color);border-radius:16px;padding:20px;text-align:left;margin-bottom:20px;border:1px solid rgba(0,0,0,0.05);">
-                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                    <span style="font-size:1.2rem;">🧠</span>
-                    <h4 style="font-size:1rem;margin:0;font-weight:600;">AI Verdict</h4>
-                </div>
-                <p style="font-size:0.95rem;line-height:1.6;color:var(--text-dark);">${formatAIText(healthsum)}</p>
-            </div>
+    const closeOverlayModal = (overlayEl) => {
+        if (!overlayEl || !overlayEl.classList.contains('open')) return;
+        overlayEl.classList.remove('open');
+        overlayEl.setAttribute('aria-hidden', 'true');
+        if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+            lastFocusedBeforeModal.focus();
+        }
+    };
 
-            <div style="text-align:left;margin-bottom:20px;width:100%;overflow:hidden;">
-                <h4 style="font-size:0.85rem;color:#86868b;margin-bottom:10px;text-transform:uppercase;font-weight:600;letter-spacing:0.05em;">Positive Traits</h4>
-                <div style="width:100%;">${benefitsHTML}</div>
-            </div>
+    // --- Dietary Profile Modal Wiring ---
+    const prefsModal       = document.getElementById('prefsModal');
+    const openPrefsNavBtn  = document.getElementById('openPrefsNavBtn');
+    const openPrefsHeroBtn = document.getElementById('openPrefsHeroBtn');
+    const closePrefsBtn    = document.getElementById('closePrefsBtn');
+    const allergyChipsEl   = document.getElementById('allergyChips');
+    const dietChipsEl      = document.getElementById('dietChips');
+    const goalChipsEl      = document.getElementById('goalChips');
+    const avoidInputEl     = document.getElementById('avoidIngredientsInput');
+    const prefsStatusEl    = document.getElementById('prefsStatusMsg');
+    const savePrefsBtn     = document.getElementById('savePrefsBtn');
+    const exportPrefsBtn   = document.getElementById('exportPrefsBtn');
+    const importPrefsInput = document.getElementById('importPrefsInput');
+    const clearPrefsBtn    = document.getElementById('clearPrefsBtn');
 
-            <div style="text-align:left;margin-bottom:25px;width:100%;overflow:hidden;">
-                <h4 style="font-size:0.85rem;color:#86868b;margin-bottom:10px;text-transform:uppercase;font-weight:600;letter-spacing:0.05em;">Potential Concerns</h4>
-                <div style="width:100%;">${issuesHTML}</div>
-            </div>
+    let draftProfile = loadProfile();
+    let feedbackHideTimer = null;
 
-            <div style="border:1px solid var(--secondary-gray);border-radius:16px;overflow:hidden;text-align:left;margin-bottom:20px;">
-                <button class="accordion-header" style="width:100%;padding:15px;background:white;border:none;text-align:left;font-weight:600;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-                    <span>🥗 View Ingredients</span><span class="icon">▼</span>
-                </button>
-                <div class="accordion-content" style="display:none;padding:15px;background:#fafafa;font-size:0.85rem;color:#555;border-top:1px solid var(--secondary-gray);max-height:200px;overflow-y:auto;">
-                    <ul style="padding-left:20px;margin:0;">${ingredientsHTML}</ul>
-                </div>
-            </div>
+    const setPrefsFeedback = (msg, isError = false) => {
+        if (!prefsStatusEl) return;
+        if (feedbackHideTimer) {
+            clearTimeout(feedbackHideTimer);
+            feedbackHideTimer = null;
+        }
+        if (!msg) {
+            prefsStatusEl.classList.remove('is-visible', 'is-error');
+            return;
+        }
+        prefsStatusEl.textContent = msg;
+        prefsStatusEl.classList.toggle('is-error', isError);
+        prefsStatusEl.classList.add('is-visible');
+        if (!isError) {
+            feedbackHideTimer = setTimeout(() => {
+                prefsStatusEl.classList.remove('is-visible');
+            }, 2400);
+        }
+    };
 
-            <button class="secondbtn" id="resetScannerBtnDynamic" style="width:100%;padding:16px;font-weight:600;">Scan Another Item</button>
-        `;
-
-        const accContent = mockResults.querySelector('.accordion-content');
-        const accIcon    = mockResults.querySelector('.icon');
-        mockResults.querySelector('.accordion-header').addEventListener('click', () => {
-            const hidden = accContent.style.display === 'none';
-            accContent.style.display = hidden ? 'block' : 'none';
-            accIcon.innerText = hidden ? '▲' : '▼';
-        });
-
-        document.getElementById('resetScannerBtnDynamic').addEventListener('click', () => {
-            mockResults.classList.remove('show');
-            startScanningSequence();
+    const renderToggleChips = (container, options, selectedList, extraClass = '') => {
+        if (!container) return;
+        container.innerHTML = '';
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            const active = selectedList.includes(opt.id);
+            btn.className = `toggle-chip ${extraClass}`.trim();
+            btn.setAttribute('aria-pressed', String(active));
+            btn.textContent = opt.label;
+            btn.addEventListener('click', () => {
+                const idx = selectedList.indexOf(opt.id);
+                if (idx >= 0) selectedList.splice(idx, 1);
+                else selectedList.push(opt.id);
+                btn.setAttribute('aria-pressed', String(selectedList.includes(opt.id)));
+                btn.classList.remove('just-toggled');
+                void btn.offsetWidth;
+                btn.classList.add('just-toggled');
+                setPrefsFeedback('');
+            });
+            container.appendChild(btn);
         });
     };
 
-    imageInput.addEventListener('change', async (event) => {
+    const populatePrefsSheet = (profile) => {
+        draftProfile = {
+            allergies: [...profile.allergies],
+            diets: [...profile.diets],
+            avoid_ingredients: [...profile.avoid_ingredients],
+            goals: [...profile.goals],
+        };
+        renderToggleChips(allergyChipsEl, ALLERGY_OPTIONS, draftProfile.allergies, 'allergy-variant');
+        renderToggleChips(dietChipsEl, DIET_OPTIONS, draftProfile.diets);
+        renderToggleChips(goalChipsEl, GOAL_OPTIONS, draftProfile.goals);
+        if (avoidInputEl) {
+            avoidInputEl.value = draftProfile.avoid_ingredients.join(', ');
+        }
+        setPrefsFeedback('');
+    };
+
+    const collectAvoidList = () => {
+        if (!avoidInputEl) return [];
+        return avoidInputEl.value
+            .split(',')
+            .map(s => s.trim())
+            .filter(s => s.length >= 2);
+    };
+
+    const handleOpenPrefs = () => {
+        populatePrefsSheet(loadProfile());
+        openOverlayModal(prefsModal, '#closePrefsBtn');
+    };
+
+    openPrefsNavBtn?.addEventListener('click', handleOpenPrefs);
+    openPrefsHeroBtn?.addEventListener('click', handleOpenPrefs);
+    closePrefsBtn?.addEventListener('click', () => closeOverlayModal(prefsModal));
+    prefsModal?.addEventListener('click', (e) => {
+        if (e.target === prefsModal) closeOverlayModal(prefsModal);
+    });
+
+    savePrefsBtn?.addEventListener('click', async () => {
+        draftProfile.avoid_ingredients = collectAvoidList();
+        saveProfileToStorage(draftProfile);
+        setPrefsFeedback('Saved to browser storage.');
+        setTimeout(() => {
+            closeOverlayModal(prefsModal);
+            // If a product is currently displayed on the dossier stage, re-score it immediately for the updated profile
+            if (lastInspectedProduct) {
+                analyzeProductRecord(lastInspectedProduct).catch(console.error);
+            }
+        }, 300);
+    });
+
+    exportPrefsBtn?.addEventListener('click', () => {
+        draftProfile.avoid_ingredients = collectAvoidList();
+        const saved = saveProfileToStorage(draftProfile);
+        const blobData = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blobData);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'decodefood-profile.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setPrefsFeedback('Exported decodefood-profile.json');
+    });
+
+    importPrefsInput?.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+            if (file.size > 100 * 1024) throw new Error('File exceeds 100 KB limit.');
+            const parsed = JSON.parse(await file.text());
+            if (!parsed || typeof parsed !== 'object') throw new Error('Malformed JSON profile.');
+            const imported = saveProfileToStorage(parsed);
+            populatePrefsSheet(imported);
+            setPrefsFeedback('Imported and saved dietary profile.');
+        } catch (err) {
+            setPrefsFeedback(err.message || 'Could not parse JSON file.', true);
+        } finally {
+            importPrefsInput.value = '';
+        }
+    });
+
+    clearPrefsBtn?.addEventListener('click', () => {
+        localStorage.removeItem(PROFILE_STORAGE_KEY);
+        const empty = emptyProfile();
+        updateProfileIndicators(empty);
+        populatePrefsSheet(empty);
+        setPrefsFeedback('Cleared all dietary rules.');
+    });
+
+    updateProfileIndicators();
+
+    // --- Dossier Stage Helpers (Scan Result Hero) ---
+    const dossierStage       = document.getElementById('dossierStage');
+    const dossierBody        = document.getElementById('dossierBody');
+    const dossierHeaderLabel = document.getElementById('dossierHeaderLabel');
+    const dossierMetaRight   = document.getElementById('dossierMetaRight');
+    const defaultStageHTML   = dossierBody ? dossierBody.innerHTML : '';
+
+    const motion = window.DecodeMotion || {
+        prefersReducedMotion: () => false,
+        observeScrollReveals: () => {},
+        transitionStage: (_el, fn) => fn(),
+        startStatusRotator: () => {},
+        stopStatusRotator: () => {},
+        animateScoreMonolith: () => {},
+        enhanceDisclosures: () => {},
+    };
+
+    const scrollStageIntoViewOnMobile = () => {
+        if (window.innerWidth < 960 && dossierStage) {
+            const behavior = motion.prefersReducedMotion() ? 'auto' : 'smooth';
+            dossierStage.scrollIntoView({ behavior, block: 'start' });
+        }
+    };
+
+    const bindSampleChips = () => {
+        document.querySelectorAll('[data-sample-barcode]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                const code = chip.getAttribute('data-sample-barcode');
+                if (code) handleBarcodeLookupAndAnalyze(code);
+            });
+        });
+    };
+    bindSampleChips();
+
+    const resetStageToFieldGuide = () => {
+        motion.stopStatusRotator();
+        lastInspectedProduct = null;
+        motion.transitionStage(dossierBody, () => {
+            if (dossierHeaderLabel) dossierHeaderLabel.textContent = 'Dossier · Ready for Inspection';
+            if (dossierMetaRight) dossierMetaRight.textContent = 'Open Food Facts + Community DB';
+            if (dossierBody) {
+                dossierBody.innerHTML = defaultStageHTML;
+                bindSampleChips();
+                motion.observeScrollReveals(dossierBody);
+            }
+        });
+    };
+
+    const renderStageLoading = (stepsOverride = null) => {
+        motion.stopStatusRotator();
+        const steps = Array.isArray(stepsOverride) && stepsOverride.length
+            ? stepsOverride
+            : ['Looking up product', 'Reading ingredients', 'Scoring for your diet'];
+
+        motion.transitionStage(dossierBody, () => {
+            if (dossierHeaderLabel) dossierHeaderLabel.textContent = 'Dossier · Inspecting';
+            if (dossierBody) {
+                dossierBody.innerHTML = `
+                    <div class="dossier-skeleton" role="status" aria-live="polite">
+                        <div class="skeleton-status-bar">
+                            <div class="rotating-status-slot">
+                                <span class="rotating-status-text" id="rotatingStatusText">${escapeHTML(steps[0])}</span>
+                            </div>
+                            <span class="rotating-step-counter" id="rotatingStepCounter">Step 1 of ${steps.length}</span>
+                        </div>
+
+                        <div class="skel-score-grid" aria-hidden="true">
+                            <div class="skel-monolith">
+                                <div class="skel-bone" style="width:65%;height:12px;"></div>
+                                <div class="skel-bone" style="width:80%;height:56px;"></div>
+                                <div class="skel-bone" style="width:100%;height:6px;"></div>
+                                <div class="skel-bone" style="width:55%;height:12px;"></div>
+                            </div>
+                            <div class="skel-lines">
+                                <div class="skel-bone" style="width:32%;height:12px;"></div>
+                                <div class="skel-bone" style="width:94%;height:20px;"></div>
+                                <div class="skel-bone" style="width:82%;height:20px;"></div>
+                                <div class="skel-bone" style="width:100%;height:52px;margin-top:6px;"></div>
+                            </div>
+                        </div>
+
+                        <div class="skel-two-col" aria-hidden="true">
+                            <div class="skel-lines">
+                                <div class="skel-bone" style="width:40%;height:12px;"></div>
+                                <div class="skel-bone" style="width:100%;height:34px;"></div>
+                                <div class="skel-bone" style="width:90%;height:34px;"></div>
+                            </div>
+                            <div class="skel-lines">
+                                <div class="skel-bone" style="width:40%;height:12px;"></div>
+                                <div class="skel-bone" style="width:100%;height:34px;"></div>
+                                <div class="skel-bone" style="width:86%;height:34px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const statusTextEl = document.getElementById('rotatingStatusText');
+            const counterEl    = document.getElementById('rotatingStepCounter');
+            motion.startStatusRotator(statusTextEl, counterEl, steps);
+        });
+
+        scrollStageIntoViewOnMobile();
+    };
+
+    const renderStageError = (title, message, options = {}) => {
+        motion.stopStatusRotator();
+        const primaryAddBtn = options.barcode
+            ? `<button type="button" class="btn-primary" id="stageAddProductBtn">Add This Product (${escapeHTML(options.barcode)})</button>`
+            : '';
+
+        motion.transitionStage(dossierBody, () => {
+            if (dossierHeaderLabel) {
+                dossierHeaderLabel.textContent = options.barcode
+                    ? `Barcode ${options.barcode} · Not Listed`
+                    : 'Dossier · Inspection Halted';
+            }
+            if (dossierMetaRight && options.barcode) {
+                dossierMetaRight.textContent = `EAN/UPC ${options.barcode}`;
+            }
+
+            if (dossierBody) {
+                dossierBody.innerHTML = `
+                    <div class="stage-status-panel">
+                        <span class="kicker-line">${options.barcode ? 'Unlisted Barcode' : 'Notice'}</span>
+                        <h2 class="status-title">${escapeHTML(title)}</h2>
+                        <p class="status-copy">${escapeHTML(message)}</p>
+                        <div class="status-actions">
+                            ${primaryAddBtn}
+                            <button type="button" class="${options.barcode ? 'btn-secondary' : 'btn-primary'}" id="stageScanRetryBtn">Open Camera Scanner</button>
+                            <button type="button" class="btn-ghost" id="stageResetGuideBtn">Back to Field Guide</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('stageScanRetryBtn')?.addEventListener('click', openCameraModalAndScan);
+            document.getElementById('stageResetGuideBtn')?.addEventListener('click', resetStageToFieldGuide);
+            if (options.barcode) {
+                document.getElementById('stageAddProductBtn')?.addEventListener('click', () => {
+                    renderAddProductOnStage(options.barcode);
+                });
+            }
+        });
+
+        scrollStageIntoViewOnMobile();
+    };
+
+    // --- Hero Result Dossier Renderer ---
+    const renderDossierReport = (analysisData, productMeta = null) => {
+        motion.stopStatusRotator();
+        const score = typeof analysisData.score === 'number'
+            ? analysisData.score
+            : Math.round(Number(analysisData.healthScore || 5) * 10);
+        const verdict = analysisData.verdict || analysisData.healthsum || 'No summary provided.';
+        const whyForYou = analysisData.why_for_you || '';
+        const conflicts = Array.isArray(analysisData.conflicts) ? analysisData.conflicts : [];
+        const concerns = (Array.isArray(analysisData.concerns) ? analysisData.concerns : (analysisData.issuesList || [])).filter(Boolean);
+        const benefits = (Array.isArray(analysisData.benefits) ? analysisData.benefits : (analysisData.benefitsList || [])).filter(Boolean);
+        const ingredients = (Array.isArray(analysisData.ingredients_list) ? analysisData.ingredients_list : (analysisData.ingredientsList || [])).filter(Boolean);
+        const breakdown = Array.isArray(analysisData.score_breakdown) ? analysisData.score_breakdown : [];
+        const aiUnavailable = Boolean(analysisData.ai_unavailable);
+
+        let tierClass = 'tier-low';
+        let tierWord = 'Avoid · Conflict';
+        if (score >= 70) {
+            tierClass = 'tier-good';
+            tierWord = 'Everyday Pick';
+        } else if (score >= 45) {
+            tierClass = 'tier-mid';
+            tierWord = 'Occasional Use';
+        }
+
+        if (dossierHeaderLabel) {
+            dossierHeaderLabel.textContent = productMeta?.barcode
+                ? `Inspection Dossier · ${productMeta.barcode}`
+                : 'Inspection Dossier · Label Photo';
+        }
+        const activeRulesCount = countProfileRules(loadProfile());
+        if (dossierMetaRight) {
+            dossierMetaRight.textContent = activeRulesCount > 0
+                ? `Profile Active (${activeRulesCount} rule${activeRulesCount === 1 ? '' : 's'})`
+                : 'General Baseline';
+        }
+
+        // Identity & Verification Stamp
+        let identityHTML = '';
+        if (productMeta) {
+            const isCommunityUnverified = productMeta.source === 'user' && !productMeta.verified;
+            const stampHTML = isCommunityUnverified
+                ? `<span class="stamp-tag unverified" title="Submitted by a user and not yet verified against physical packaging">Community Added · Unverified</span>`
+                : `<span class="stamp-tag verified">Open Food Facts · Verified</span>`;
+
+            const subParts = [];
+            if (productMeta.brand) subParts.push(escapeHTML(productMeta.brand));
+            if (productMeta.barcode) subParts.push(`EAN ${escapeHTML(productMeta.barcode)}`);
+
+            identityHTML = `
+                <header class="result-identity">
+                    <div>
+                        <h2 class="result-product-name">${escapeHTML(productMeta.name || 'Scanned Product')}</h2>
+                        <p class="result-product-sub">${subParts.join(' · ')}</p>
+                    </div>
+                    ${stampHTML}
+                </header>
+            `;
+        } else {
+            identityHTML = `
+                <header class="result-identity">
+                    <div>
+                        <h2 class="result-product-name">Photographed Label Analysis</h2>
+                        <p class="result-product-sub">Extracted directly from uploaded package image</p>
+                    </div>
+                    <span class="stamp-tag verified">Direct Label OCR</span>
+                </header>
+            `;
+        }
+
+        // 1. LOUDEST & FIRST: Profile Conflicts
+        let conflictsHTML = '';
+        if (conflicts.length > 0) {
+            const hasHard = conflicts.some(c => c.severity !== 'trace');
+            const bannerClass = hasHard ? 'conflict-banner' : 'conflict-banner trace-level';
+            const bannerTitle = hasHard
+                ? `Profile Conflict Detected (${conflicts.length})`
+                : `Cross-Contamination / Trace Warning (${conflicts.length})`;
+            const capLabel = analysisData.score_cap_reason ? escapeHTML(analysisData.score_cap_reason) : '';
+
+            const items = conflicts.map(c => `
+                <li>
+                    <strong>${escapeHTML(c.rule || c.category || 'Restriction')}:</strong>
+                    ${escapeHTML(c.message || '')}
+                </li>
+            `).join('');
+
+            conflictsHTML = `
+                <section class="${bannerClass}" role="alert">
+                    <div class="conflict-banner-head">
+                        <span>${bannerTitle}</span>
+                        ${capLabel ? `<span class="conflict-cap-pill">Score Capped</span>` : ''}
+                    </div>
+                    <ul class="conflict-list">${items}</ul>
+                </section>
+            `;
+        }
+
+        // Offline AI Fallback Notice
+        const offlineNoticeHTML = aiUnavailable
+            ? `<div class="rules-fallback-notice" role="status">
+                 <strong>AI Analysis Unavailable:</strong> Scored using deterministic ingredient, additive, and allergen rules only.
+               </div>`
+            : '';
+
+        // 2. Score Monolith + Plain-English Verdict
+        const rationaleHTML = whyForYou
+            ? `<div class="personal-rationale">
+                 <strong>For your profile:</strong> ${formatProse(whyForYou)}
+               </div>`
+            : '';
+
+        // 3. Concerns & Benefits Columns
+        const concernsListHTML = concerns.length > 0
+            ? concerns.map(item => `
+                <li class="finding-item">
+                    <span class="finding-marker concern" aria-hidden="true">!</span>
+                    <span>${escapeHTML(item)}</span>
+                </li>
+              `).join('')
+            : `<li class="finding-item">
+                 <span class="finding-marker benefit" aria-hidden="true">OK</span>
+                 <span>No major red-flag additives, allergens, or hidden sugars stood out.</span>
+               </li>`;
+
+        const benefitsListHTML = benefits.length > 0
+            ? benefits.map(item => `
+                <li class="finding-item">
+                    <span class="finding-marker benefit" aria-hidden="true">+</span>
+                    <span>${escapeHTML(item)}</span>
+                </li>
+              `).join('')
+            : `<li class="finding-item" style="color:var(--graphite);">
+                 <span>No notable whole-food or nutrient benefits stood out on this panel.</span>
+               </li>`;
+
+        // 4. Score Breakdown Ledger
+        let ledgerHTML = '';
+        if (breakdown.length > 0) {
+            const rows = breakdown.map((item, idx) => {
+                const imp = Number(item.impact) || 0;
+                const isBase = idx === 0 && imp > 0 && /base|start|quality/i.test(item.label || '');
+                const cls = isBase ? 'base' : (imp >= 0 ? 'pos' : 'neg');
+                const disp = isBase ? `${imp}` : (imp > 0 ? `+${imp}` : `${imp}`);
+                return `
+                    <tr>
+                        <td>
+                            <span class="ledger-factor">${escapeHTML(item.label)}</span>
+                            ${item.note ? `<span class="ledger-note">${escapeHTML(item.note)}</span>` : ''}
+                        </td>
+                        <td class="ledger-delta ${cls}">${escapeHTML(disp)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            ledgerHTML = `
+                <section class="ledger-section result-stagger-item" style="--result-i:2;" aria-label="Score breakdown">
+                    <h3>Score Breakdown</h3>
+                    <table class="ledger-table">
+                        <tbody>${rows}</tbody>
+                    </table>
+                </section>
+            `;
+        }
+
+        // 5. Full Ingredients Disclosure (compositor-safe grid-template-rows wrapper)
+        const ingredientsJoined = ingredients.length > 0
+            ? ingredients.map(i => escapeHTML(i)).join(' · ')
+            : 'No individual ingredients parsed.';
+
+        const initialScale = Math.max(0.04, Math.min(1, score / 100));
+
+        motion.transitionStage(dossierBody, () => {
+            dossierBody.innerHTML = `
+                <article class="result-dossier">
+                    ${identityHTML}
+                    ${conflictsHTML}
+                    ${offlineNoticeHTML}
+
+                    <div class="score-verdict-grid">
+                        <div class="score-monolith" aria-label="Health score ${escapeHTML(score)} out of 100">
+                            <span class="score-caption">Dossier Score</span>
+                            <div class="score-numeral-row">
+                                <span class="score-numeral ${tierClass}" id="liveScoreNumeral">${escapeHTML(score)}</span>
+                                <span class="score-denom">/100</span>
+                            </div>
+                            <div class="score-band-bar" aria-hidden="true">
+                                <div class="score-band-fill ${tierClass}" id="liveScoreBarFill" style="transform:scaleX(${initialScale});"></div>
+                            </div>
+                            <div class="score-scale-ticks" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
+                            <span class="score-tier-word ${tierClass}">${tierWord}</span>
+                        </div>
+
+                        <div class="verdict-column result-stagger-item" style="--result-i:0;">
+                            <span class="verdict-heading">Plain-English Verdict</span>
+                            <p class="verdict-prose">${formatProse(verdict)}</p>
+                            ${rationaleHTML}
+                        </div>
+                    </div>
+
+                    <div class="findings-columns result-stagger-item" style="--result-i:1;">
+                        <section class="finding-group" aria-label="Concerns">
+                            <h3>Concerns (${concerns.length})</h3>
+                            <ul class="finding-list">${concernsListHTML}</ul>
+                        </section>
+                        <section class="finding-group" aria-label="Benefits">
+                            <h3>Benefits (${benefits.length})</h3>
+                            <ul class="finding-list">${benefitsListHTML}</ul>
+                        </section>
+                    </div>
+
+                    ${ledgerHTML}
+
+                    <details class="ingredients-disclosure js-smooth-disclosure result-stagger-item" style="--result-i:3;">
+                        <summary>
+                            <span>Parsed Ingredients List (${ingredients.length})</span>
+                            <span class="disclosure-trigger-icon" aria-hidden="true">+</span>
+                        </summary>
+                        <div class="disclosure-grid">
+                            <div class="disclosure-inner">
+                                <div class="ingredients-inline-text">${ingredientsJoined}</div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <p class="dossier-disclaimer result-stagger-item" style="--result-i:4;">
+                        <strong>Not medical advice:</strong> DecodeFood interprets crowdsourced and OCR label text, which can be outdated or incomplete. If you have a food allergy or medical restriction, <strong>always read the physical packaging</strong> before eating.
+                    </p>
+
+                    <div class="result-footer-actions result-stagger-item" style="--result-i:5;">
+                        <button type="button" class="btn-primary" id="resultScanNextBtn">Scan Another Product</button>
+                        <button type="button" class="btn-secondary" id="resultEditPrefsBtn">Adjust Dietary Profile</button>
+                    </div>
+                </article>
+            `;
+
+            const numeralEl = document.getElementById('liveScoreNumeral');
+            const barFillEl = document.getElementById('liveScoreBarFill');
+            motion.animateScoreMonolith(numeralEl, barFillEl, score);
+            motion.enhanceDisclosures(dossierBody);
+
+            document.getElementById('resultScanNextBtn')?.addEventListener('click', openCameraModalAndScan);
+            document.getElementById('resultEditPrefsBtn')?.addEventListener('click', handleOpenPrefs);
+        });
+
+        scrollStageIntoViewOnMobile();
+    };
+
+    // --- Add Missing Product View (Unified on Dossier Stage) ---
+    const validateUploadFile = (file) => {
+        if (!file.type || !file.type.startsWith('image/')) {
+            return 'Please select an image file (JPEG, PNG, or WebP).';
+        }
+        if (file.size > MAX_UPLOAD_BYTES) {
+            return 'Image exceeds the 5 MB limit. Please choose a smaller photo.';
+        }
+        return null;
+    };
+
+    const renderAddProductOnStage = (barcode) => {
+        motion.stopStatusRotator();
+        motion.transitionStage(dossierBody, () => {
+            if (dossierHeaderLabel) dossierHeaderLabel.textContent = `New Community Entry · ${barcode}`;
+            if (dossierMetaRight) dossierMetaRight.textContent = 'Community · Unverified';
+
+            dossierBody.innerHTML = `
+                <div class="result-dossier">
+                    <header class="result-identity">
+                        <div>
+                            <h2 class="result-product-name">Add Missing Product</h2>
+                            <p class="result-product-sub">Barcode ${escapeHTML(barcode)} · Saved for future lookups</p>
+                        </div>
+                        <span class="stamp-tag unverified">Community Added · Unverified</span>
+                    </header>
+
+                    <form class="dossier-form" id="addProductForm" novalidate>
+                        <div class="form-alert" id="addFormError" role="alert"></div>
+
+                        <div class="form-grid-2">
+                            <div class="field-block">
+                                <label for="prodNameInput">Product Name *</label>
+                                <input type="text" id="prodNameInput" class="text-input" maxlength="160" placeholder="e.g. Masala Oats" required>
+                            </div>
+                            <div class="field-block">
+                                <label for="prodBrandInput">Brand</label>
+                                <input type="text" id="prodBrandInput" class="text-input" maxlength="120" placeholder="e.g. Saffola">
+                            </div>
+                        </div>
+
+                        <div class="ocr-strip">
+                            <span class="ocr-strip-text" id="ocrStatusText">Have the package handy? Extract the ingredients text from a photo, then review below.</span>
+                            <input type="file" id="ocrPhotoInput" accept="image/*" capture="environment" hidden>
+                            <label for="ocrPhotoInput" class="ocr-trigger-btn" role="button" tabindex="0" id="ocrTriggerLabel">Extract from Photo</label>
+                        </div>
+
+                        <div class="field-block">
+                            <label for="prodIngredientsInput">
+                                Ingredients Text *
+                                <span class="field-hint">(Review &amp; edit extracted text before saving)</span>
+                            </label>
+                            <textarea id="prodIngredientsInput" class="text-area" maxlength="5000" placeholder="Wholegrain oats (70%), maltodextrin, iodised salt, hydrolysed peanut protein..." required></textarea>
+                        </div>
+
+                        <div class="field-block">
+                            <label for="prodAllergensInput">
+                                Allergens &amp; "May Contain" Statement
+                                <span class="field-hint">(Optional)</span>
+                            </label>
+                            <input type="text" id="prodAllergensInput" class="text-input" maxlength="500" placeholder="e.g. Contains Oats, Peanuts. May contain traces of Soy.">
+                        </div>
+
+                        <details class="nutrition-disclosure js-smooth-disclosure">
+                            <summary style="justify-content:space-between;">
+                                <span>Optional: Nutrition Facts per 100g</span>
+                                <span class="disclosure-trigger-icon" aria-hidden="true">+</span>
+                            </summary>
+                            <div class="disclosure-grid">
+                                <div class="disclosure-inner">
+                                    <div class="nutrition-4col">
+                                        <div class="field-block">
+                                            <label for="nutKcal">Energy (kcal)</label>
+                                            <input type="number" id="nutKcal" class="text-input" min="0" max="1000" step="0.1" placeholder="kcal">
+                                        </div>
+                                        <div class="field-block">
+                                            <label for="nutSugars">Sugars (g)</label>
+                                            <input type="number" id="nutSugars" class="text-input" min="0" max="100" step="0.1" placeholder="g">
+                                        </div>
+                                        <div class="field-block">
+                                            <label for="nutProtein">Protein (g)</label>
+                                            <input type="number" id="nutProtein" class="text-input" min="0" max="100" step="0.1" placeholder="g">
+                                        </div>
+                                        <div class="field-block">
+                                            <label for="nutSalt">Salt (g)</label>
+                                            <input type="number" id="nutSalt" class="text-input" min="0" max="100" step="0.01" placeholder="g">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <div class="result-footer-actions" style="margin-top:var(--sp-2);">
+                            <button type="submit" class="btn-primary" id="saveProductBtn">Save &amp; Score Product</button>
+                            <button type="button" class="btn-secondary" id="cancelAddProductBtn">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+
+            motion.enhanceDisclosures(dossierBody);
+
+            makeLabelKeyboardAccessible('ocrTriggerLabel', 'ocrPhotoInput');
+
+        const form           = document.getElementById('addProductForm');
+        const errorBox       = document.getElementById('addFormError');
+        const ocrInput       = document.getElementById('ocrPhotoInput');
+        const ocrStatusText  = document.getElementById('ocrStatusText');
+        const ocrTriggerLbl  = document.getElementById('ocrTriggerLabel');
+        const ingredientsBox = document.getElementById('prodIngredientsInput');
+        const allergensBox   = document.getElementById('prodAllergensInput');
+        const saveBtn        = document.getElementById('saveProductBtn');
+
+        const showFormError = (msg) => {
+            errorBox.textContent = msg;
+            errorBox.classList.add('visible');
+        };
+        const clearFormError = () => {
+            errorBox.textContent = '';
+            errorBox.classList.remove('visible');
+        };
+
+        ocrInput?.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            clearFormError();
+
+            const fileErr = validateUploadFile(file);
+            if (fileErr) {
+                showFormError(fileErr);
+                ocrInput.value = '';
+                return;
+            }
+
+            ocrStatusText.textContent = 'Extracting verbatim text from label photo...';
+            ocrTriggerLbl.style.pointerEvents = 'none';
+            ocrTriggerLbl.style.opacity = '0.55';
+
+            try {
+                const fd = new FormData();
+                fd.append('image', file);
+                const res = await fetch(BACKEND_OCR_API, { method: 'POST', body: fd });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(body.detail || 'Could not extract text from image.');
+                }
+                ingredientsBox.value = body.ingredients_text || '';
+                if (body.allergens && !allergensBox.value.trim()) {
+                    allergensBox.value = body.allergens;
+                }
+                ocrStatusText.textContent = 'Text extracted. Please verify spelling and allergens below before saving.';
+                ingredientsBox.focus();
+            } catch (err) {
+                showFormError(err.message || 'Photo OCR failed. You can type the ingredients list directly.');
+                ocrStatusText.textContent = 'Extraction failed — try a sharper photo or type manually.';
+            } finally {
+                ocrTriggerLbl.style.pointerEvents = 'auto';
+                ocrTriggerLbl.style.opacity = '1';
+                ocrInput.value = '';
+            }
+        });
+
+        document.getElementById('cancelAddProductBtn')?.addEventListener('click', resetStageToFieldGuide);
+
+        form?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearFormError();
+
+            const name            = document.getElementById('prodNameInput').value.trim();
+            const brand           = document.getElementById('prodBrandInput').value.trim();
+            const ingredientsText = ingredientsBox.value.trim();
+            const allergens       = allergensBox.value.trim();
+
+            if (!name) {
+                showFormError('Product name is required.');
+                document.getElementById('prodNameInput').focus();
+                return;
+            }
+            if (ingredientsText.length < 3) {
+                showFormError('Please enter or extract the ingredients list.');
+                ingredientsBox.focus();
+                return;
+            }
+
+            const parseOptFloat = (id) => {
+                const raw = document.getElementById(id).value.trim();
+                if (!raw) return undefined;
+                const num = Number(raw);
+                return Number.isFinite(num) && num >= 0 ? num : undefined;
+            };
+
+            const nutrition = {
+                energy_kcal_100g: parseOptFloat('nutKcal'),
+                sugars_100g:      parseOptFloat('nutSugars'),
+                proteins_100g:    parseOptFloat('nutProtein'),
+                salt_100g:        parseOptFloat('nutSalt'),
+            };
+            const hasNutrition = Object.values(nutrition).some(v => v !== undefined);
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+
+            try {
+                const saveRes = await fetch(BACKEND_PRODUCTS, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        barcode,
+                        name,
+                        brand,
+                        ingredients_text: ingredientsText,
+                        allergens,
+                        nutrition: hasNutrition ? nutrition : null,
+                    }),
+                });
+                const saveBody = await saveRes.json().catch(() => ({}));
+                if (!saveRes.ok) {
+                    const detail = typeof saveBody.detail === 'string'
+                        ? saveBody.detail
+                        : 'Could not save product. Please check your inputs.';
+                    throw new Error(detail);
+                }
+
+                await analyzeProductRecord(saveBody.product);
+            } catch (err) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save & Score Product';
+                showFormError(err.message || 'Failed to save product.');
+            }
+        });
+
+        document.getElementById('prodNameInput')?.focus();
+        });
+
+        scrollStageIntoViewOnMobile();
+    };
+
+    // --- Backend Analysis & Lookup Calls ---
+    const analyzeProductRecord = async (product) => {
+        lastInspectedProduct = product;
+        renderStageLoading(['Reading ingredients', 'Checking dietary rules', 'Scoring for your diet']);
+
+        const aiRes = await fetch(BACKEND_TEXT_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ingredients: product.ingredients_text,
+                allergens: product.allergens || '',
+                nutrition: product.nutrition || null,
+                profile: loadProfile(),
+            }),
+        });
+
+        if (!aiRes.ok) {
+            throw new Error(`Analysis service returned status ${aiRes.status}`);
+        }
+
+        const aiData = await aiRes.json();
+        renderDossierReport(aiData, product);
+    };
+
+    const handleBarcodeLookupAndAnalyze = async (rawBarcode) => {
+        const cleanBarcode = String(rawBarcode || '').trim();
+        if (!/^\d{6,18}$/.test(cleanBarcode)) {
+            renderStageError(
+                'Invalid Barcode Digits',
+                'Enter or scan a standard 6 to 18 digit food package barcode (EAN-13, EAN-8, or UPC-A).'
+            );
+            return;
+        }
+
+        if (!navigator.onLine) {
+            renderStageError(
+                'Offline — Cannot Reach Database',
+                'Reconnect to the internet to look up barcode ' + cleanBarcode + '.'
+            );
+            return;
+        }
+
+        renderStageLoading(['Looking up product', 'Reading ingredients', 'Scoring for your diet']);
+
+        try {
+            const lookupRes = await fetch(`${BACKEND_PRODUCTS}/${encodeURIComponent(cleanBarcode)}`);
+            if (lookupRes.status === 404) {
+                renderStageError(
+                    'Product Not Found in Database',
+                    `Barcode ${cleanBarcode} isn't in our database or Open Food Facts yet. Add it once—by typing or photographing the label—and future scans will find it immediately.`,
+                    { barcode: cleanBarcode }
+                );
+                return;
+            }
+            if (!lookupRes.ok) {
+                throw new Error(`Lookup error (${lookupRes.status})`);
+            }
+
+            const lookupData = await lookupRes.json();
+            await analyzeProductRecord(lookupData.product);
+        } catch (err) {
+            console.error(err);
+            renderStageError(
+                'Server Unreachable',
+                'Could not reach the DecodeFood backend. Verify your connection (or confirm the backend server is running) and try again.'
+            );
+        }
+    };
+
+    // --- Label Photo Direct Analysis ---
+    const imageInput = document.getElementById('imageInput');
+    imageInput?.addEventListener('change', async (event) => {
         const file = event.target.files[0];
         if (!file) return;
 
-        modal.classList.add('active');
-        viewport.style.display = 'none';
-        mockResults.classList.remove('show');
-        processingUI.classList.add('active');
+        const fileErr = validateUploadFile(file);
+        if (fileErr) {
+            renderStageError('Unsupported Image File', fileErr);
+            imageInput.value = '';
+            return;
+        }
+
+        lastInspectedProduct = null;
+        renderStageLoading(['Reading ingredients', 'Checking dietary rules', 'Scoring for your diet']);
 
         try {
             const formData = new FormData();
-            formData.append("image", file);
-            formData.append("api_key", DUMMY_API_KEY);
+            formData.append('image', file);
+            formData.append('profile', JSON.stringify(loadProfile()));
 
-            const response = await fetch(BACKEND_IMAGE_API, { method: "POST", body: formData });
-            if (!response.ok) throw new Error(`Server error: ${response.status}`);
+            const response = await fetch(BACKEND_IMAGE_API, { method: 'POST', body: formData });
+            if (!response.ok) {
+                const errBody = await response.json().catch(() => ({}));
+                throw new Error(errBody.detail || `Server error (${response.status})`);
+            }
 
             const data = await response.json();
-            processingUI.classList.remove('active');
-            mockResults.classList.add('show');
-            generateInteractiveReport(
-                data.healthsum, data.ingredientsList,
-                data.issuesList, data.benefitsList, data.healthScore
+            renderDossierReport(data, null);
+        } catch (err) {
+            console.error(err);
+            renderStageError(
+                'Could Not Read Label Photo',
+                err.message || 'Make sure the ingredients text is well-lit and in focus, then try again.'
             );
-        } catch (error) {
-            console.error(error);
-            showError(
-                "Analysis Failed",
-                "We couldn't read the food label from this image. Please try a clearer photo with the ingredients list visible.",
-                "📷"
-            );
+        } finally {
+            imageInput.value = '';
         }
-
-        imageInput.value = "";
     });
 
-    const startScanningSequence = () => {
-        viewport.style.display = 'block';
-        processingUI.classList.remove('active');
-        mockResults.classList.remove('show');
-        statusText.innerText = "Initializing Camera...";
+    // --- Inline Barcode Form on Left Rail ---
+    const railBarcodeForm  = document.getElementById('railBarcodeForm');
+    const railBarcodeInput = document.getElementById('railBarcodeInput');
+    railBarcodeForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = railBarcodeInput.value.trim();
+        if (!code) {
+            railBarcodeInput.focus();
+            return;
+        }
+        railBarcodeInput.value = '';
+        await handleBarcodeLookupAndAnalyze(code);
+    });
 
-        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+    // --- Camera Barcode Scanner Modal ---
+    const scannerModal       = document.getElementById('scannerModal');
+    const cameraViewport     = document.getElementById('cameraViewport');
+    const openScannerBtn     = document.getElementById('openScannerBtn');
+    const closeScannerBtn    = document.getElementById('closeScannerBtn');
+    const scannerStatus      = document.getElementById('scannerStatus');
+    const manualBarcodeForm  = document.getElementById('manualBarcodeForm');
+    const manualBarcodeInput = document.getElementById('manualBarcodeInput');
+
+    let html5QrCode = null;
+    let isConfirmingScan = false;
+
+    const resetViewportMotionClasses = () => {
+        cameraViewport?.classList.remove('is-awaiting', 'is-scanning', 'is-locked');
+    };
+
+    const stopCameraSafely = async () => {
+        resetViewportMotionClasses();
+        if (html5QrCode && html5QrCode.isScanning) {
+            try {
+                await html5QrCode.stop();
+            } catch (err) {
+                console.warn('Camera stop warning:', err);
+            }
+        }
+    };
+
+    const closeCameraModal = async () => {
+        isConfirmingScan = false;
+        await stopCameraSafely();
+        closeOverlayModal(scannerModal);
+    };
+
+    const openCameraModalAndScan = async () => {
+        isConfirmingScan = false;
+        await stopCameraSafely();
+        openOverlayModal(scannerModal, '#closeScannerBtn');
+        cameraViewport?.classList.add('is-awaiting');
+        if (scannerStatus) scannerStatus.textContent = 'Requesting camera permission...';
+
+        if (typeof Html5Qrcode === 'undefined') {
+            resetViewportMotionClasses();
+            if (scannerStatus) scannerStatus.textContent = 'Scanner library unavailable — enter barcode digits below.';
+            return;
+        }
+
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode('reader');
+        }
 
         html5QrCode.start(
-            { facingMode: "environment" },
-            { fps: 10, qrbox: () => {
-                let boxWidth = window.innerWidth * 0.75;
-                if (boxWidth > 300) boxWidth = 300;
-                return { width: boxWidth, height: 150 };
-
-            } },
-
-            async (decodedText) => {
-                await html5QrCode.stop();
-                viewport.style.display = 'none';
-                processingUI.classList.add('active');
-
-                try {
-                    const offRes  = await fetch(`https://world.openfoodfacts.org/api/v0/product/${decodedText}.json`);
-                    const offData = await offRes.json();
-
-                    if (offData.status !== 1 || !offData.product?.ingredients_text) {
-                        processingUI.classList.remove('active');
-                        mockResults.classList.add('show');
-                        showError(
-                            "Product Not Found",
-                            "Sorry, this food item isn't available in our database yet. Try uploading a photo of the ingredients label instead — our AI can read it directly!",
-                            "🔍"
-                        );
-                        return;
-                    }
-
-                    const aiRes  = await fetch(BACKEND_TEXT_API, {
-                        method:  "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body:    JSON.stringify({
-                            ingredients: offData.product.ingredients_text,
-                            api_key: DUMMY_API_KEY
-                        })
-                    });
-
-                    if (!aiRes.ok) throw new Error("AI service error");
-
-                    const aiData = await aiRes.json();
-                    processingUI.classList.remove('active');
-                    mockResults.classList.add('show');
-                    generateInteractiveReport(
-                        aiData.healthsum, aiData.ingredientsList,
-                        aiData.issuesList, aiData.benefitsList, aiData.healthScore
-                    );
-
-                } catch (err) {
-                    console.error(err);
-                    showError(
-                        "Connection Error",
-                        "We had trouble reaching our servers. Please check your internet connection and try again.",
-                        "📡"
-                    );
-                }
+            { facingMode: 'environment' },
+            {
+                fps: 10,
+                qrbox: () => {
+                    const boxWidth = Math.min(280, Math.floor(window.innerWidth * 0.72));
+                    return { width: boxWidth, height: 130 };
+                },
             },
+            async (decodedText) => {
+                if (isConfirmingScan) return;
+                isConfirmingScan = true;
 
+                // Tactile barcode read confirmation: vibrate + bracket lock-in + subtle flash
+                if (typeof navigator.vibrate === 'function') {
+                    try { navigator.vibrate(35); } catch { /* ignore unsupported */ }
+                }
+                cameraViewport?.classList.remove('is-awaiting', 'is-scanning');
+                cameraViewport?.classList.add('is-locked');
+                if (scannerStatus) scannerStatus.textContent = `Barcode read · ${decodedText}`;
 
-            () => { statusText.innerText = "Align barcode within frame..."; }
-        )
-        .catch(err => {
-            console.error(err);
-            showError(
-                "Camera Access Denied",
-                "We need camera permission to scan barcodes. Please allow access and try again, or upload a photo instead.",
-                "📵"
-            );
+                const confirmDelay = motion.prefersReducedMotion() ? 0 : 190;
+                await new Promise((resolve) => setTimeout(resolve, confirmDelay));
+                await closeCameraModal();
+                await handleBarcodeLookupAndAnalyze(decodedText);
+            },
+            () => {
+                if (!isConfirmingScan) {
+                    cameraViewport?.classList.remove('is-awaiting');
+                    cameraViewport?.classList.add('is-scanning');
+                    if (scannerStatus) scannerStatus.textContent = 'Align barcode within corner brackets';
+                }
+            }
+        ).catch((err) => {
+            console.warn('Camera start error:', err);
+            resetViewportMotionClasses();
+            if (scannerStatus) {
+                scannerStatus.textContent = 'Camera blocked or unavailable — type digits below';
+            }
+            manualBarcodeInput?.focus();
         });
     };
 
-    openBtn.addEventListener('click', () => {
-        modal.classList.add('active');
-        startScanningSequence();
+    openScannerBtn?.addEventListener('click', openCameraModalAndScan);
+    closeScannerBtn?.addEventListener('click', closeCameraModal);
+    scannerModal?.addEventListener('click', (e) => {
+        if (e.target === scannerModal) closeCameraModal();
     });
 
-    closeBtn.addEventListener('click', () => {
-        modal.classList.remove('active');
-        if (html5QrCode?.isScanning) html5QrCode.stop();
+    manualBarcodeForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = manualBarcodeInput.value.trim();
+        if (!code) return;
+        manualBarcodeInput.value = '';
+        await closeCameraModal();
+        await handleBarcodeLookupAndAnalyze(code);
     });
 
-    modal.querySelector('.backdrop').addEventListener('click', () => {
-        modal.classList.remove('active');
-        if (html5QrCode?.isScanning) html5QrCode.stop();
+    // Global Escape handler for active dialogs
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if (scannerModal?.classList.contains('open')) {
+                closeCameraModal();
+            } else if (prefsModal?.classList.contains('open')) {
+                closeOverlayModal(prefsModal);
+            }
+        }
     });
 });

@@ -1,0 +1,681 @@
+/* ==========================================================================
+   DECODEFOOD — MOTION SYSTEM (frontend/motion.css)
+   --------------------------------------------------------------------------
+   Intent:
+   - Cohesive, restrained editorial motion ("Apothecary & Grocer's Dossier").
+   - Compositor-safe: animates only `transform`, `opacity`, cheap colors, and
+     `grid-template-rows` for zero-layout-shift accordions.
+   - Never delays safety/allergen alerts.
+   - Strictly honors `prefers-reduced-motion: reduce` and background-tab pause.
+   ========================================================================== */
+
+:root {
+    /* Duration Tokens */
+    --dur-fast: 150ms;   /* Micro-interactions: press, chips, focus, hover */
+    --dur-base: 300ms;   /* State changes: nav hide/show, accordions, modals, crossfades */
+    --dur-slow: 600ms;   /* Reveals & hero moments: load stagger, scroll rise, score sync */
+
+    /* Easing Tokens (never default `ease` or `linear` except continuous loops) */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+
+    /* Stagger & Distance Tokens */
+    --stagger-step: 55ms;
+    --dist-sm: 8px;
+    --dist-md: 12px;
+}
+
+/* Pause continuous loops automatically when tab is hidden */
+html.is-tab-hidden *,
+html.is-tab-hidden *::before,
+html.is-tab-hidden *::after {
+    animation-play-state: paused !important;
+}
+
+/* ==========================================================================
+   1. PAGE LOAD & SCROLL REVEALS (Hero stagger < 800ms total; once-only scroll)
+   ========================================================================== */
+@keyframes dfRevealUp {
+    from {
+        opacity: 0;
+        transform: translate3d(0, var(--dist-md), 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.load-reveal {
+    opacity: 0;
+    animation: dfRevealUp var(--dur-slow) var(--ease-out) forwards;
+    animation-delay: calc(var(--stagger-i, 0) * var(--stagger-step));
+    /* Never block clicks while fading in */
+    pointer-events: auto;
+}
+
+/* IntersectionObserver once-only scroll reveal (gated on html.js-motion so no-JS never hides content) */
+html.js-motion [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    transition:
+        opacity var(--dur-slow) var(--ease-out),
+        transform var(--dur-slow) var(--ease-out);
+    transition-delay: calc(var(--reveal-i, 0) * 50ms);
+}
+
+html.js-motion [data-reveal].is-revealed {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+}
+
+/* ==========================================================================
+   2. SMART STICKY NAV (Hide on scroll down, return on scroll up)
+   ========================================================================== */
+.site-header {
+    transition: transform var(--dur-base) var(--ease-in-out);
+}
+
+.site-header.nav-hidden {
+    transform: translate3d(0, -100%, 0);
+}
+
+/* ==========================================================================
+   3. MICRO-INTERACTIONS: PRESS, LINK UNDERLINE DRAW, FOCUS RINGS
+   ========================================================================== */
+/* Tactile button press */
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.btn-compact,
+.diet-trigger-btn,
+.sample-chip,
+.ocr-trigger-btn,
+.tool-btn,
+.modal-close-btn,
+.menu-toggle-btn {
+    transition:
+        transform var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-in-out),
+        color var(--dur-fast) var(--ease-in-out),
+        border-color var(--dur-fast) var(--ease-in-out);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-ghost:active:not(:disabled),
+.btn-compact:active:not(:disabled),
+.diet-trigger-btn:active,
+.sample-chip:active,
+.ocr-trigger-btn:active,
+.tool-btn:active,
+.modal-close-btn:active,
+.menu-toggle-btn:active {
+    transform: scale(0.98);
+}
+
+/* Animated focus ring settle */
+@keyframes dfFocusRingIn {
+    from {
+        outline-offset: 5px;
+    }
+    to {
+        outline-offset: 2px;
+    }
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    animation: dfFocusRingIn var(--dur-fast) var(--ease-out);
+}
+
+/* Link underline draw on hover (compositor scaleX, left-to-right) */
+.nav-links a {
+    position: relative;
+    border-bottom-color: transparent !important;
+}
+
+.nav-links a::after,
+.footer-links a::after,
+.editorial-section a::after,
+.link-btn::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2px;
+    height: 1.5px;
+    background-color: currentColor;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform var(--dur-base) var(--ease-out);
+    pointer-events: none;
+}
+
+.nav-links a[aria-current="page"]::after {
+    height: 2px;
+    transform: scaleX(1);
+}
+
+.footer-links a,
+.editorial-section a,
+.link-btn {
+    position: relative;
+    text-decoration: none;
+}
+
+.footer-links a::after,
+.editorial-section a::after {
+    bottom: -1px;
+    height: 1px;
+}
+
+.link-btn {
+    border-bottom: 1px solid var(--rule-color);
+    padding-bottom: 2px;
+}
+
+.link-btn::after {
+    left: var(--sp-2);
+    right: var(--sp-2);
+    bottom: -1px;
+    height: 1.5px;
+    transform: scaleX(0);
+}
+
+.nav-links a:hover::after,
+.nav-links a:focus-visible::after,
+.footer-links a:hover::after,
+.footer-links a:focus-visible::after,
+.editorial-section a:hover::after,
+.editorial-section a:focus-visible::after,
+.link-btn:hover::after,
+.link-btn:focus-visible::after {
+    transform: scaleX(1);
+}
+
+/* Smooth collapsible disclosures (grid-template-rows 0fr -> 1fr + rotating '+' icon) */
+.disclosure-trigger-icon {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    line-height: 1;
+    transition: transform var(--dur-base) var(--ease-in-out);
+}
+
+.ingredients-disclosure summary::after {
+    display: none;
+}
+
+.is-open > summary .disclosure-trigger-icon {
+    transform: rotate(45deg);
+}
+
+.disclosure-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+        grid-template-rows var(--dur-base) var(--ease-in-out),
+        opacity var(--dur-base) var(--ease-in-out);
+}
+
+.disclosure-grid.is-expanded,
+details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.disclosure-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* ==========================================================================
+   4. MODAL & VIEW TRANSITIONS (Scan, Result, Add-Product, Preferences)
+   ========================================================================== */
+#dossierStage {
+    view-transition-name: dossier-stage;
+}
+
+::view-transition-old(dossier-stage) {
+    animation: dfVtFadeOut var(--dur-fast) var(--ease-in-out) forwards;
+}
+
+::view-transition-new(dossier-stage) {
+    animation: dfVtSlideIn var(--dur-base) var(--ease-out) forwards;
+}
+
+@keyframes dfVtFadeOut {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+
+@keyframes dfVtSlideIn {
+    from {
+        opacity: 0;
+        transform: translate3d(0, var(--dist-sm), 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+/* Fallback stage crossfade when View Transitions API is unsupported */
+.dossier-body.stage-fallback-enter {
+    animation: dfVtSlideIn var(--dur-base) var(--ease-out);
+}
+
+/* Modal overlay & sheet transitions (visibility + opacity so close can animate smoothly) */
+.modal-overlay {
+    display: flex;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        opacity var(--dur-base) var(--ease-out),
+        visibility 0s linear var(--dur-base);
+}
+
+.modal-overlay.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+        opacity var(--dur-base) var(--ease-out),
+        visibility 0s linear 0s;
+}
+
+.modal-sheet {
+    transform: translate3d(0, var(--dist-md), 0) scale(0.985);
+    opacity: 0;
+    transition:
+        transform var(--dur-base) var(--ease-out),
+        opacity var(--dur-base) var(--ease-out);
+}
+
+.modal-overlay.open .modal-sheet {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+}
+
+/* Mobile menu dropdown subtle reveal */
+@media (max-width: 767px) {
+    .nav-links.open {
+        animation: dfVtSlideIn var(--dur-fast) var(--ease-out);
+    }
+}
+
+/* ==========================================================================
+   5. SCANNER SCREEN: CORNER BRACKETS, SWEEP LINE, & BARCODE LOCK-IN CONFIRM
+   ========================================================================== */
+.reticle-guide {
+    border: none !important;
+    transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.reticle-corner {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-color: var(--sheet);
+    border-style: solid;
+    border-width: 0;
+    opacity: 0.55;
+    transition:
+        transform var(--dur-fast) var(--ease-out),
+        border-color var(--dur-fast) var(--ease-in-out),
+        opacity var(--dur-base) var(--ease-in-out);
+}
+
+.reticle-corner.tl { top: 0; left: 0; border-top-width: 2.5px; border-left-width: 2.5px; }
+.reticle-corner.tr { top: 0; right: 0; border-top-width: 2.5px; border-right-width: 2.5px; }
+.reticle-corner.bl { bottom: 0; left: 0; border-bottom-width: 2.5px; border-left-width: 2.5px; }
+.reticle-corner.br { bottom: 0; right: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; }
+
+/* Permission waiting state: calm bracket breathing (paused unless modal is open) */
+@keyframes dfBracketWait {
+    0%, 100% { opacity: 0.42; }
+    50%      { opacity: 0.85; }
+}
+
+.modal-overlay.open .camera-frame.is-awaiting .reticle-corner {
+    animation: dfBracketWait 1.6s var(--ease-in-out) infinite;
+}
+
+/* Live scanning state: crisp brackets + sweeping scan line (pure translateY, paused when inactive) */
+.camera-frame .reticle-rule {
+    opacity: 0;
+    transform: translate3d(0, -52px, 0);
+    transition: opacity var(--dur-base) var(--ease-out);
+}
+
+@keyframes dfScanSweep {
+    0%   { transform: translate3d(0, -52px, 0); }
+    100% { transform: translate3d(0, 52px, 0); }
+}
+
+.modal-overlay.open .camera-frame.is-scanning .reticle-corner {
+    opacity: 1;
+    animation: none;
+}
+
+.modal-overlay.open .camera-frame.is-scanning .reticle-rule {
+    opacity: 0.92;
+    animation: dfScanSweep 2.1s var(--ease-in-out) infinite alternate;
+}
+
+/* Barcode read confirmation: brackets lock inward + subtle flash */
+.reticle-flash {
+    position: absolute;
+    inset: 0;
+    background-color: var(--sheet);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+
+@keyframes dfScanFlash {
+    0%   { opacity: 0.36; }
+    100% { opacity: 0; }
+}
+
+.camera-frame.is-locked .reticle-guide {
+    transform: translate(-50%, -56%) scale(0.93);
+}
+
+.camera-frame.is-locked .reticle-corner {
+    opacity: 1;
+    border-color: #52B788;
+    animation: none;
+}
+
+.camera-frame.is-locked .reticle-rule {
+    animation-play-state: paused;
+    background-color: #52B788;
+    opacity: 1;
+}
+
+.camera-frame.is-locked .reticle-flash {
+    animation: dfScanFlash 220ms var(--ease-out) forwards;
+}
+
+/* ==========================================================================
+   6. ANALYZING STATE: DOSSIER SKELETON + CROSSFADING STATUS STEPS
+   ========================================================================== */
+@keyframes dfSkeletonPulse {
+    0%, 100% { opacity: 0.45; }
+    50%      { opacity: 0.88; }
+}
+
+.dossier-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-6);
+}
+
+.skeleton-status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding-bottom: var(--sp-4);
+    border-bottom: var(--rule-heavy);
+}
+
+/* Fixed height status step slot prevents any vertical layout shift during crossfades */
+.rotating-status-slot {
+    position: relative;
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+}
+
+.rotating-status-text {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--ink);
+    transition:
+        opacity var(--dur-base) var(--ease-in-out),
+        transform var(--dur-base) var(--ease-in-out);
+}
+
+.rotating-status-text.is-swapping {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+}
+
+.rotating-step-counter {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+
+.skel-bone {
+    background-color: var(--wash);
+    border-radius: var(--radius-sm);
+    animation: dfSkeletonPulse 1.5s var(--ease-in-out) infinite;
+}
+
+.skel-score-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-5);
+    padding-bottom: var(--sp-6);
+    border-bottom: var(--rule-hairline);
+}
+@media (min-width: 580px) {
+    .skel-score-grid {
+        grid-template-columns: 175px 1fr;
+        gap: var(--sp-6);
+    }
+}
+
+.skel-monolith {
+    height: 154px;
+    border: var(--rule-hairline);
+    background-color: var(--paper);
+    padding: var(--sp-4);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.skel-lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    justify-content: center;
+}
+
+.skel-two-col {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-6);
+}
+@media (min-width: 640px) {
+    .skel-two-col {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* ==========================================================================
+   7. RESULT REVEAL (HERO MOMENT)
+   - Conflicts & safety warnings NEVER animate or delay (0ms, instant opacity: 1).
+   - Score bar uses compositor `transform: scaleX()` (never `width`).
+   - Secondary details stagger in smoothly after the score settles.
+   ========================================================================== */
+.conflict-banner,
+.rules-fallback-notice,
+.result-identity {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+}
+
+.score-band-fill {
+    width: 100% !important;
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: none !important; /* Driven in frame-accurate sync by motion.js */
+}
+
+.score-numeral {
+    transition: color var(--dur-fast) var(--ease-in-out);
+}
+
+.result-stagger-item {
+    opacity: 0;
+    animation: dfRevealUp var(--dur-base) var(--ease-out) forwards;
+    animation-delay: calc(160ms + (var(--result-i, 0) * 45ms));
+}
+
+/* ==========================================================================
+   8. PREFERENCES: CHIP FEEDBACK & ZERO-CLS SAVED CONFIRMATION
+   ========================================================================== */
+.toggle-chip {
+    transition:
+        transform var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-in-out),
+        color var(--dur-fast) var(--ease-in-out),
+        border-color var(--dur-fast) var(--ease-in-out);
+}
+
+.toggle-chip:active {
+    transform: scale(0.95);
+}
+
+@keyframes dfChipSelectPop {
+    0%   { transform: scale(0.96); }
+    60%  { transform: scale(1.03); }
+    100% { transform: scale(1); }
+}
+
+.toggle-chip.just-toggled {
+    animation: dfChipSelectPop var(--dur-fast) var(--ease-out);
+}
+
+@keyframes dfBadgePop {
+    0%   { transform: scale(0.88); }
+    60%  { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+.diet-count-tag.badge-updated {
+    animation: dfBadgePop var(--dur-base) var(--ease-out);
+}
+
+/* Reserved min-height: 20px ensures zero layout shift when feedback fades in/out */
+.prefs-feedback {
+    min-height: 20px;
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+    transition:
+        opacity var(--dur-fast) var(--ease-out),
+        transform var(--dur-fast) var(--ease-out);
+}
+
+.prefs-feedback.is-visible {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+}
+
+/* ==========================================================================
+   9. PREFERS-REDUCED-MOTION: REMOVE MOVEMENT, KEEP SIMPLE OPACITY OR INSTANT
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    .load-reveal,
+    .result-stagger-item {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+    }
+
+    html.js-motion [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    .site-header,
+    .site-header.nav-hidden {
+        transform: none !important;
+        transition: none !important;
+    }
+
+    .modal-overlay {
+        transition:
+            opacity var(--dur-fast) var(--ease-in-out),
+            visibility 0s linear var(--dur-fast) !important;
+    }
+    .modal-overlay.open {
+        transition:
+            opacity var(--dur-fast) var(--ease-in-out),
+            visibility 0s linear 0s !important;
+    }
+
+    .modal-sheet,
+    .modal-overlay.open .modal-sheet,
+    .prefs-feedback,
+    .rotating-status-text,
+    .btn-primary:active:not(:disabled),
+    .btn-secondary:active:not(:disabled),
+    .btn-ghost:active:not(:disabled),
+    .btn-compact:active:not(:disabled),
+    .toggle-chip:active {
+        transform: none !important;
+    }
+
+    .toggle-chip.just-toggled,
+    .diet-count-tag.badge-updated,
+    :focus-visible,
+    .skel-bone,
+    .reticle-rule,
+    .reticle-corner,
+    .reticle-flash,
+    .dossier-body.stage-fallback-enter {
+        animation: none !important;
+    }
+
+    .disclosure-grid,
+    .disclosure-trigger-icon {
+        transition: none !important;
+    }
+
+    ::view-transition-old(dossier-stage),
+    ::view-transition-new(dossier-stage) {
+        animation-duration: 1ms !important;
+    }
+}
+
+html.force-reduced-motion .load-reveal,
+html.force-reduced-motion .result-stagger-item,
+html.force-reduced-motion[class*="js-motion"] [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+}
+html.force-reduced-motion .site-header,
+html.force-reduced-motion .site-header.nav-hidden,
+html.force-reduced-motion .modal-sheet,
+html.force-reduced-motion .prefs-feedback,
+html.force-reduced-motion .rotating-status-text {
+    transform: none !important;
+}
+html.force-reduced-motion .skel-bone,
+html.force-reduced-motion .reticle-rule,
+html.force-reduced-motion .reticle-corner,
+html.force-reduced-motion .toggle-chip.just-toggled {
+    animation: none !important;
+}
+html.force-reduced-motion .disclosure-grid,
+html.force-reduced-motion .disclosure-trigger-icon {
+    transition: none !important;
+}

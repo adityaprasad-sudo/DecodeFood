@@ -3,119 +3,268 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Decode Your Food</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>DecodeFood — Ingredient &amp; Allergen Dossier</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="motion.css">
 </head>
 <body>
-    <div id="blob"></div>
-    <div class="bgeffects"> 
-        <div class="gloworb orbgreen"></div>
-        <div class="gloworb orborange"></div>
-        <div class="gloworb orbpink"></div>
+    <a class="skip-link" href="#mainContent">Skip to main content</a>
+
+    <header class="site-header">
+        <div class="masthead">
+            <a href="index.html" class="brand-mark">
+                DecodeFood
+                <span class="brand-edition">Label Dossier</span>
+            </a>
+
+            <div class="header-controls">
+                <nav aria-label="Primary">
+                    <button class="menu-toggle-btn" id="navToggle" type="button" aria-expanded="false" aria-controls="navLinks">
+                        Menu
+                    </button>
+                    <ul class="nav-links" id="navLinks">
+                        <li><a href="index.html" aria-current="page">Inspector</a></li>
+                        <li><a href="aboutpage.html">Method</a></li>
+                        <li><a href="disclaimer.html">Disclaimer</a></li>
+                    </ul>
+                </nav>
+
+                <button type="button" class="diet-trigger-btn" id="openPrefsNavBtn">
+                    <span>My Diet</span>
+                    <span class="diet-count-tag" id="navPrefCount" hidden>0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-shell" id="mainContent">
+        <div class="workbench-grid">
+            <!-- Left Column: Asymmetric Intake Rail -->
+            <section class="intake-rail" aria-labelledby="heroHeading">
+                <div>
+                    <p class="kicker-line" data-hero-stagger>Packaged Food Inspector</p>
+                    <h1 class="editorial-headline" id="heroHeading" data-hero-stagger>Read the back of the pack in plain English.</h1>
+                    <p class="editorial-lede" data-hero-stagger>
+                        Scan a barcode or photograph an ingredients panel. Get an honest 0–100 score checked against your allergies, diet, and nutrition goals.
+                    </p>
+                </div>
+
+                <div id="networkOfflineBanner" class="network-offline-bar" role="status" hidden>
+                    You appear to be offline. Live barcode lookups and label photo OCR require an internet connection.
+                </div>
+
+                <div class="action-panel" data-hero-stagger>
+                    <div class="panel-spec-head">
+                        <span>Input Source</span>
+                        <span>EAN · UPC · Label Photo</span>
+                    </div>
+
+                    <button type="button" class="btn-primary" id="openScannerBtn">
+                        Scan Barcode with Camera
+                    </button>
+
+                    <input type="file" id="imageInput" accept="image/*" capture="environment" hidden>
+                    <label for="imageInput" class="btn-secondary" role="button" tabindex="0" id="photoUploadLabel">
+                        Photograph Ingredients Label
+                    </label>
+
+                    <form class="inline-barcode-form" id="railBarcodeForm" novalidate>
+                        <label for="railBarcodeInput" class="skip-link">Enter barcode digits</label>
+                        <input
+                            type="text"
+                            id="railBarcodeInput"
+                            class="mono-input"
+                            inputmode="numeric"
+                            pattern="[0-9]{6,18}"
+                            maxlength="18"
+                            placeholder="Type 8–13 digit barcode..."
+                        >
+                        <button type="submit" class="btn-compact">Look Up</button>
+                    </form>
+                </div>
+
+                <div class="profile-strip" data-hero-stagger>
+                    <div>
+                        <span class="profile-strip-label">Active Dietary Profile</span>
+                        <p class="profile-strip-value" id="heroPrefSummary">No restrictions set — general scoring</p>
+                    </div>
+                    <button type="button" class="link-btn" id="openPrefsHeroBtn">Configure</button>
+                </div>
+            </section>
+
+            <!-- Right Column: The Dossier Stage (Scan Result Hero / Add Product / Field Guide) -->
+            <section class="dossier-stage" id="dossierStage" data-hero-stagger aria-live="polite" aria-labelledby="dossierHeaderLabel">
+                <div class="dossier-topbar">
+                    <span id="dossierHeaderLabel">Dossier · Ready for Inspection</span>
+                    <span id="dossierMetaRight">Open Food Facts + Community DB</span>
+                </div>
+
+                <div class="dossier-body" id="dossierBody">
+                    <div class="specimen-empty" id="defaultStageContent">
+                        <div class="specimen-intro">
+                            <h2>What we check on every label</h2>
+                            <p>
+                                Hard allergen and diet rules run deterministically first—capping the score whenever a conflict or cross-contamination notice appears—before AI evaluates processing depth, additives, and sugar or sodium load.
+                            </p>
+                            <div class="sample-try-row">
+                                <span style="font-family:var(--font-mono);font-size:var(--text-xs);color:var(--graphite);">Test a barcode:</span>
+                                <button type="button" class="sample-chip" data-sample-barcode="3017620422003">3017620422003 (Nutella)</button>
+                                <button type="button" class="sample-chip" data-sample-barcode="5449000000996">5449000000996 (Coca-Cola)</button>
+                                <button type="button" class="sample-chip" data-sample-barcode="8909999000001">Missing code → Add flow</button>
+                            </div>
+                        </div>
+
+                        <div class="glossary-index">
+                            <h3 class="glossary-heading">Common Label Additives &amp; Markers</h3>
+
+                            <div class="glossary-row" data-reveal style="--reveal-i:0;">
+                                <div class="glossary-term">
+                                    Maltodextrin
+                                    <span class="glossary-code">Refined Starch · High GI</span>
+                                </div>
+                                <p class="glossary-desc">
+                                    Fast-absorbing hydrolysed starch added as a cheap bulking agent or flavour carrier. Spikes blood glucose faster than table sugar despite not always counting toward "sugars" on older panels.
+                                </p>
+                            </div>
+
+                            <div class="glossary-row" data-reveal style="--reveal-i:1;">
+                                <div class="glossary-term">
+                                    Sodium Nitrite
+                                    <span class="glossary-code">INS 250 / E250 · Preservative</span>
+                                </div>
+                                <p class="glossary-desc">
+                                    Curing salt used in processed meats to fix colour and inhibit bacteria; forms nitrosamines under high heat and signals ultra-processed formulation.
+                                </p>
+                            </div>
+
+                            <div class="glossary-row" data-reveal style="--reveal-i:2;">
+                                <div class="glossary-term">
+                                    Monosodium Glutamate
+                                    <span class="glossary-code">INS 621 / E621 · Savoury Salt</span>
+                                </div>
+                                <p class="glossary-desc">
+                                    Concentrated umami enhancer common in instant snacks and seasoning mixes; contributes hidden sodium and often masks low whole-ingredient content.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Camera Barcode Scanner Modal -->
+    <div class="modal-overlay" id="scannerModal" aria-hidden="true">
+        <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="scannerModalTitle">
+            <div class="modal-head">
+                <h2 id="scannerModalTitle">Scan Package Barcode</h2>
+                <button type="button" class="modal-close-btn" id="closeScannerBtn" aria-label="Close camera scanner">×</button>
+            </div>
+            <div class="modal-content">
+                <div class="camera-frame" id="cameraViewport">
+                    <div id="reader"></div>
+                    <div class="reticle-flash" aria-hidden="true"></div>
+                    <div class="reticle-guide" aria-hidden="true">
+                        <span class="reticle-corner tl"></span>
+                        <span class="reticle-corner tr"></span>
+                        <span class="reticle-corner bl"></span>
+                        <span class="reticle-corner br"></span>
+                        <div class="reticle-rule"></div>
+                    </div>
+                    <p class="camera-status-pill" id="scannerStatus">Requesting camera permission...</p>
+                </div>
+
+                <form class="inline-barcode-form" id="manualBarcodeForm" style="border-top:none;padding-top:0;" novalidate>
+                    <label for="manualBarcodeInput" class="skip-link">Enter barcode digits manually</label>
+                    <input
+                        type="text"
+                        id="manualBarcodeInput"
+                        class="mono-input"
+                        inputmode="numeric"
+                        pattern="[0-9]{6,18}"
+                        maxlength="18"
+                        placeholder="Camera trouble? Type barcode digits..."
+                    >
+                    <button type="submit" class="btn-compact">Look Up</button>
+                </form>
+            </div>
+        </div>
     </div>
-    <div class="background-decor pattern-top"></div>
 
-<nav class="navbar" id="navbar">
-    <div class="navthings">
-        <div class="logo">Decode<span>Food</span></div>
-        <button class="navtog" id="navToggle" aria-label="Toggle menu">
-            <span></span><span></span><span></span>
-        </button>
-        <ul class="navportal" id="navLinks">
-            <li><a href="aboutpage.html">About</a></li>
-            <li><a href="https://world.openfoodfacts.org/">Source</a></li>
-            <li><a href="disclaimer.html">Disclaimer</a></li>
-            <li><a href="#" class="nav-btn linkglow">Support Us</a></li>
-        </ul>
+    <!-- Dietary Preferences Sheet -->
+    <div class="modal-overlay" id="prefsModal" aria-hidden="true">
+        <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="prefsModalTitle">
+            <div class="modal-head">
+                <h2 id="prefsModalTitle">Dietary Profile</h2>
+                <button type="button" class="modal-close-btn" id="closePrefsBtn" aria-label="Close dietary profile">×</button>
+            </div>
+
+            <div class="modal-content">
+                <p style="font-size:var(--text-sm);color:var(--graphite);">
+                    Stored locally in this browser only. No account is required, and your dietary restrictions are never saved on our server.
+                </p>
+
+                <div class="pref-group">
+                    <span class="pref-group-title">Allergies &amp; Intolerances</span>
+                    <span class="pref-group-sub">Direct hits cap the score at 15/100; "may contain" trace warnings cap at 45/100.</span>
+                    <div class="toggle-chip-grid" id="allergyChips" role="group" aria-label="Allergies"></div>
+                </div>
+
+                <div class="pref-group">
+                    <span class="pref-group-title">Dietary Rules</span>
+                    <span class="pref-group-sub">Violations trigger an alert and cap the score at 25/100.</span>
+                    <div class="toggle-chip-grid" id="dietChips" role="group" aria-label="Diets"></div>
+                </div>
+
+                <div class="pref-group">
+                    <span class="pref-group-title">Nutrition Goals</span>
+                    <span class="pref-group-sub">Weights AI scoring toward what matters to you.</span>
+                    <div class="toggle-chip-grid" id="goalChips" role="group" aria-label="Health goals"></div>
+                </div>
+
+                <div class="pref-group">
+                    <label class="pref-group-title" for="avoidIngredientsInput">Ingredients to Avoid</label>
+                    <span class="pref-group-sub">Comma-separated terms (e.g. palm oil, maltodextrin, carrageenan, artificial flavour).</span>
+                    <input
+                        type="text"
+                        id="avoidIngredientsInput"
+                        class="text-input"
+                        maxlength="400"
+                        placeholder="palm oil, maltodextrin, carrageenan"
+                    >
+                </div>
+
+                <p class="prefs-feedback" id="prefsStatusMsg" role="status" aria-live="polite"></p>
+
+                <button type="button" class="btn-primary" id="savePrefsBtn">Save Dietary Profile</button>
+
+                <div class="prefs-data-tools">
+                    <button type="button" class="tool-btn" id="exportPrefsBtn">Export JSON</button>
+                    <label for="importPrefsInput" class="tool-btn" role="button" tabindex="0" id="importPrefsLabel">Import JSON</label>
+                    <input type="file" id="importPrefsInput" accept="application/json,.json" hidden>
+                    <button type="button" class="tool-btn danger-tool" id="clearPrefsBtn">Clear All</button>
+                </div>
+            </div>
+        </div>
     </div>
-</nav>
 
-<main class="container">
-    <section class="hero">
-        <div class="herocon fade-in-up" style="transition-delay: 0.1s;">
-            <h1 class="gradienttxt">Decode Your Food.</h1>
-            <p class="herosub">Know What You Are Eating !!</p>
-            <div class="btngroup">
-                <button class="primebtn magnetic" id="openScannerBtn">Scan Barcode</button>
-                <input type="file" id="imageInput" accept="image/*" capture="environment" hidden>
-                <label for="imageInput" class="secondbtn magnetic">Take Photo(ingredient list)</label>
-                <p style="font-size: 0.75rem; color: var(--text-muted); text-align: center; margin-top: -8px;">Scan failing? Upload an image instead.</p>
+    <footer class="site-footer" data-reveal>
+        <div class="footer-inner">
+            <p>DecodeFood · Educational food label analysis. Never medical advice—always verify physical packaging for allergens.</p>
+            <div class="footer-links">
+                <a href="aboutpage.html">Method</a>
+                <a href="disclaimer.html">Legal Disclaimer</a>
+                <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>
+                <a href="https://github.com/adityaprasad-sudo/FoodAnalayser" target="_blank" rel="noopener noreferrer">GitHub Source</a>
             </div>
         </div>
-    </section>
+    </footer>
 
-    <section class="stepsec">
-        <div class="stepcard playcard fade-in-up" style="transition-delay: 0.1s;">
-            <div class="stepicon"><img src="images/scanner.png" alt="Scannerpng" width="80" height="70" ></img></div><h4>Scan</h4>
-            <p>Point Your camera towards the barcode of the food package if the food isnt in our database use the Take photo option</p>
-            <div class="glare"></div>
-        </div>
-        <div class="stepcard playcard fade-in-up" style="transition-delay: 0.2s;">
-            <div class="stepicon"><img src="images/ai.png" alt="aipng" width="80" height="70" ></img></div><h4>Analyze</h4>
-            <p>AI models Fetch ingredient list and prepares a detailed report.</p>
-            <div class="glare"></div>
-        </div>
-        <div class="stepcard playcard fade-in-up" style="transition-delay: 0.3s;">
-            <div class="stepicon"><img src="images/result.png" alt="resultpng" width="80" height="70" ></img></div><h4>Result</h4>
-            <p>Get a plain English safety breakdown with potential benefits and risks/allergens.</p>
-            <div class="glare"></div>
-        </div>
-    </section>
-
-    <section class="chemsection">
-        <h2 class="sectitle fade-in-up">Emulsifiers and Additives</h2>
-        <div class="bengrid">
-            <div class="bencard playcard fade-in-up" style="transition-delay: 0.1s;">
-                <h4>Maltodextrin</h4>
-                <p>A high-glycemic carbohydrate used to improve texture.</p>
-                <div class="glare"></div>
-            </div>
-            <div class="bencard playcard fade-in-up" style="transition-delay: 0.2s;">
-                <h4>MSG (INS 621)</h4>
-                <p>It can cause temporary reactions (headaches, flushing) and is a Common Flavour Enhancer</p>
-                <div class="glare"></div>
-            </div>
-            <div class="bencard highlight playcard fade-in-up" style="transition-delay: 0.3s;">
-                <h4>Sodium Nitrite / Nitrate (Processed Meats)</h4>
-                <p>It is used to preserve meat, it can form cancer causing nitrosamines when heated, increasing the risk of cancers.</p>
-                <div class="glare"></div>
-            </div>
-        </div>
-    </section>
-</main>
-
-<div class="scanmodal" id="scannerModal">
-    <div class="backdrop"></div>
-    <div class="scancontainer">
-        <button class="closemodal" id="closeScannerBtn">×</button>
-        <div class="donottouch">
-            <div id="reader"></div>
-            <div class="corner topleft"></div><div class="corner topright"></div>
-            <div class="corner botttomleft"></div><div class="corner botttomrightt"></div>
-            <div class="sigmalazer"></div>
-            <p class="scannerstats" id="scannerStatus">Initializing camera</p>
-        </div>
-        <div class="proceesingui" id="processingUI">
-            <div class="spinner"></div>
-            <p class="textprocess">Analyzing Ingredients</p>
-            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 5px;">Powered by AI</p>
-        </div>
-        <div class="mokresult" id="mockResults"></div>
-    </div>
-</div>
-
-<footer>
-    <p>Built with ❤️ for a healthier future • Copyright © 2026 DecodeFood. All rights reserved • <a href="https://github.com/adityaprasad-sudo/FoodAnalayser">View Source(Github)</a></p>
-</footer>
-
-<script src="script.js" defer></script>
-<script src="https://unpkg.com/html5-qrcode"></script>
-<script>
-    const navToggle = document.getElementById('navToggle');
-    const navLinks  = document.getElementById('navLinks');
-    navToggle.addEventListener('click', () => navLinks.classList.toggle('open'));
-    navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => navLinks.classList.remove('open')));
-</script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="motion.js" defer></script>
+    <script src="script.js" defer></script>
 </body>
 </html>
