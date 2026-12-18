@@ -1,19 +1,17 @@
 /**
- * DecodeFood Motion Module (frontend/motion.js)
+ * DecodeFood Fluid & Spring Motion Engine (frontend/motion.js)
  *
- * Intent:
- * Centralizes page-load stagger, once-only IntersectionObserver scroll reveals,
- * hide-on-scroll-down sticky navigation, View Transitions API stage swaps,
- * analyzing status rotation, smooth <details> accordions, and the synchronized
- * 0 -> N score count-up + scaleX bar + color interpolation.
- *
- * Performance & Accessibility:
- * - Honors `prefers-reduced-motion: reduce` dynamically.
- * - Pauses timers/loops when `document.hidden` is true.
- * - Applies `will-change` only during active score animation and removes it on completion.
+ * Powers:
+ * - Spring-interpolated 60fps 3D surface tilt + cursor spotlight sheen
+ * - Synchronized 0 -> N score counter + SVG radial ring + scaleX bar + color lerp
+ * - Celebratory vector sparkle burst for high scores (>= 75) & rubber-stamp slam
+ * - Page-load stagger, once-only IntersectionObserver scroll reveals, smart header
+ * - View Transitions API stage swaps, rotating status steps, smooth accordions
  */
 (() => {
     const reducedMotionMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const finePointerMQ   = window.matchMedia('(hover: hover) and (pointer: fine)');
+
     const forcedReduced = new URLSearchParams(window.location.search).get('reducedMotion') === '1';
     if (forcedReduced) {
         document.documentElement.classList.add('force-reduced-motion');
@@ -21,23 +19,20 @@
     const prefersReducedMotion = () =>
         reducedMotionMQ.matches || document.documentElement.classList.contains('force-reduced-motion');
 
-    // 1. Pause CSS animations in background tabs to save battery/CPU
+    // Pause continuous CSS animations when tab is hidden
     const syncTabVisibility = () => {
         document.documentElement.classList.toggle('is-tab-hidden', document.hidden);
     };
     document.addEventListener('visibilitychange', syncTabVisibility);
     syncTabVisibility();
 
-    // Custom ease-out curve matching --ease-out: cubic-bezier(0.16, 1, 0.3, 1)
-    // Fast initial launch with a long, gentle settle — approximated closely for 60fps rAF
     const easeOutExpo = (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
-
-    // Editorial score band RGB stops (--danger-ink #8F2215 -> --caution-ink #7C4408 -> --accent #1F4E3B)
-    const COLOR_LOW  = [143, 34, 21];   // 0..44
-    const COLOR_MID  = [124, 68, 8];    // 45..69
-    const COLOR_GOOD = [31, 78, 59];    // 70..100
-
     const lerp = (a, b, t) => a + (b - a) * t;
+
+    // Vibrant Hack Club score band stops: Red #EC3750 -> Orange #FF8C37 -> Emerald #138A52
+    const COLOR_LOW  = [236, 55, 80];
+    const COLOR_MID  = [255, 140, 55];
+    const COLOR_GOOD = [19, 138, 82];
 
     const interpolateScoreColor = (val) => {
         const clamped = Math.max(0, Math.min(100, val));
@@ -61,13 +56,12 @@
         return `rgb(${r}, ${g}, ${b})`;
     };
 
-    // 2. Page Load Hero Stagger (< 800ms total: 600ms duration + max 3 * 55ms = 765ms)
+    // 1. Page-Load Hero Stagger
     const initHeroLoadStagger = () => {
         if (prefersReducedMotion()) return;
-
         const heroTargets = document.querySelectorAll('[data-hero-stagger]');
         heroTargets.forEach((el, idx) => {
-            const cappedIdx = Math.min(idx, 3); // Keep total sequence strictly <= 765ms
+            const cappedIdx = Math.min(idx, 4);
             el.style.setProperty('--stagger-i', String(cappedIdx));
             el.classList.add('load-reveal');
             el.addEventListener(
@@ -78,6 +72,71 @@
                 },
                 { once: true }
             );
+        });
+    };
+
+    // 2. Damped 60fps Interactive Card Tilt & Cursor Spotlight Sheen (desktop fine-pointer only)
+    const initInteractiveTilt = (root = document) => {
+        if (prefersReducedMotion() || !finePointerMQ.matches) return;
+
+        root.querySelectorAll('.tilt-surface').forEach((card) => {
+            if (card.dataset.tiltBound === 'true') return;
+            card.dataset.tiltBound = 'true';
+
+            const maxDeg = Number(card.dataset.tiltMax || 3.5);
+            let targetRX = 0, targetRY = 0;
+            let currentRX = 0, currentRY = 0;
+            let rafId = null;
+            let hovering = false;
+
+            const step = () => {
+                currentRX = lerp(currentRX, targetRX, 0.16);
+                currentRY = lerp(currentRY, targetRY, 0.16);
+
+                const settled =
+                    !hovering &&
+                    Math.abs(currentRX) < 0.04 &&
+                    Math.abs(currentRY) < 0.04;
+
+                if (settled) {
+                    card.style.removeProperty('transform');
+                    card.style.removeProperty('will-change');
+                    rafId = null;
+                    return;
+                }
+
+                card.style.transform =
+                    `perspective(950px) rotateX(${currentRX.toFixed(2)}deg) rotateY(${currentRY.toFixed(2)}deg)`;
+                rafId = requestAnimationFrame(step);
+            };
+
+            card.addEventListener('pointerenter', () => {
+                if (prefersReducedMotion()) return;
+                hovering = true;
+                card.style.willChange = 'transform';
+            });
+
+            card.addEventListener('pointermove', (e) => {
+                if (prefersReducedMotion() || !hovering) return;
+                const rect = card.getBoundingClientRect();
+                const px = (e.clientX - rect.left) / Math.max(1, rect.width);
+                const py = (e.clientY - rect.top) / Math.max(1, rect.height);
+
+                card.style.setProperty('--spot-x', `${(px * 100).toFixed(1)}%`);
+                card.style.setProperty('--spot-y', `${(py * 100).toFixed(1)}%`);
+
+                targetRX = (0.5 - py) * 2 * maxDeg;
+                targetRY = (px - 0.5) * 2 * maxDeg;
+
+                if (!rafId) rafId = requestAnimationFrame(step);
+            });
+
+            card.addEventListener('pointerleave', () => {
+                hovering = false;
+                targetRX = 0;
+                targetRY = 0;
+                if (!rafId) rafId = requestAnimationFrame(step);
+            });
         });
     };
 
@@ -101,18 +160,18 @@
                     entries.forEach((entry) => {
                         if (entry.isIntersecting) {
                             entry.target.classList.add('is-revealed');
-                            obs.unobserve(entry.target); // Animate once, never repeat
+                            obs.unobserve(entry.target);
                         }
                     });
                 },
-                { threshold: 0.1, rootMargin: '0px 0px -24px 0px' }
+                { threshold: 0.1, rootMargin: '0px 0px -20px 0px' }
             );
         }
 
         items.forEach((el) => revealObserver.observe(el));
     };
 
-    // 4. Hide-on-Scroll-Down / Show-on-Scroll-Up Sticky Header
+    // 4. Smart Sticky Header (Hide on Scroll Down, Return on Scroll Up)
     const initSmartHeader = () => {
         const header = document.querySelector('.site-header');
         if (!header) return;
@@ -132,7 +191,7 @@
             const menuOpen = Boolean(document.querySelector('.nav-links.open'));
             const focusInside = header.contains(document.activeElement);
 
-            if (currentY <= 72 || menuOpen || focusInside) {
+            if (currentY <= 80 || menuOpen || focusInside) {
                 header.classList.remove('nav-hidden');
             } else if (delta > 10) {
                 header.classList.add('nav-hidden');
@@ -154,16 +213,12 @@
             { passive: true }
         );
 
-        // Reveal header immediately if keyboard user tabs into it
         header.addEventListener('focusin', () => {
             header.classList.remove('nav-hidden');
         });
     };
 
-    // 5. View Transitions API Wrapper with Graceful Crossfade Fallback
-    // Note: `document.startViewTransition(cb)` invokes `cb` asynchronously after
-    // snapshotting the old view, so callers either place post-DOM bindings inside
-    // `domMutateFn` or await the returned promise.
+    // 5. View Transitions API Wrapper
     const transitionStage = (containerEl, domMutateFn) => {
         if (prefersReducedMotion() || document.hidden) {
             domMutateFn();
@@ -190,7 +245,7 @@
         return Promise.resolve();
     };
 
-    // 6. Rotating Analyzing Status Text (crossfades steps, pauses when tab hidden)
+    // 6. Rotating Analyzing Status Text
     let activeRotatorTimer = null;
 
     const stopStatusRotator = () => {
@@ -206,7 +261,7 @@
 
         let idx = 0;
         activeRotatorTimer = setInterval(() => {
-            if (document.hidden) return; // Pause rotation in background tabs
+            if (document.hidden) return;
             if (!document.body.contains(textEl)) {
                 stopStatusRotator();
                 return;
@@ -226,13 +281,43 @@
                 if (counterEl) counterEl.textContent = `Step ${idx + 1} of ${steps.length}`;
                 textEl.classList.remove('is-swapping');
             }, 160);
-        }, 1350);
+        }, 1250);
     };
 
-    // 7. Result Hero Moment: Score Count-Up + scaleX Bar + Color Sync (600ms)
-    let activeScoreRaf = null;
+    // 7. Celebratory Vector Sparkle Burst for Clean High-Scoring Items (>= 75)
+    const spawnScoreSparkles = (burstContainer) => {
+        if (!burstContainer || prefersReducedMotion() || document.hidden) return;
+        const palette = ['#EC3750', '#FF8C37', '#F7C948', '#24B47E', '#338EDA'];
+        const count = 12;
+        const frag = document.createDocumentFragment();
 
-    const animateScoreMonolith = (numeralEl, barFillEl, targetScore) => {
+        for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + (i % 2 === 0 ? 0.15 : -0.15);
+            const dist = 56 + (i % 3) * 18;
+            const tx = Math.round(Math.cos(angle) * dist);
+            const ty = Math.round(Math.sin(angle) * dist);
+            const rot = Math.round((i * 47) % 180);
+
+            const dot = document.createElement('span');
+            dot.className = 'sparkle-dot';
+            dot.style.backgroundColor = palette[i % palette.length];
+            dot.style.setProperty('--tx', `${tx}px`);
+            dot.style.setProperty('--ty', `${ty}px`);
+            dot.style.setProperty('--rot', `${rot}deg`);
+            frag.appendChild(dot);
+        }
+        burstContainer.innerHTML = '';
+        burstContainer.appendChild(frag);
+        setTimeout(() => {
+            if (burstContainer) burstContainer.innerHTML = '';
+        }, 1200);
+    };
+
+    // 8. Result Hero Moment: Score Count-Up + Radial SVG Arc + Bar + Stamp Slam (680ms)
+    let activeScoreRaf = null;
+    const RING_CIRCUMFERENCE = 339.292; // 2 * Math.PI * 54
+
+    const animateScoreMonolith = (numeralEl, barFillEl, targetScore, ringEl = null, burstEl = null) => {
         if (activeScoreRaf) {
             cancelAnimationFrame(activeScoreRaf);
             activeScoreRaf = null;
@@ -241,22 +326,35 @@
 
         const cleanTarget = Math.max(0, Math.min(100, Math.round(Number(targetScore) || 0)));
         const targetScale = Math.max(0.04, cleanTarget / 100);
+        const targetDashOffset = RING_CIRCUMFERENCE * (1 - cleanTarget / 100);
 
         if (prefersReducedMotion() || document.hidden) {
             numeralEl.textContent = String(cleanTarget);
             numeralEl.style.removeProperty('color');
             barFillEl.style.transform = `scaleX(${targetScale})`;
             barFillEl.style.removeProperty('background-color');
+            if (ringEl) {
+                ringEl.style.strokeDashoffset = String(targetDashOffset);
+                ringEl.style.removeProperty('stroke');
+            }
             return;
         }
 
-        const durationMs = 600; // Matches --dur-slow
+        const durationMs = 680;
         const startTime = performance.now();
 
         barFillEl.style.willChange = 'transform, background-color';
         numeralEl.style.willChange = 'contents, color';
+        if (ringEl) {
+            ringEl.style.willChange = 'stroke-dashoffset, stroke';
+            ringEl.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
+        }
         numeralEl.textContent = '0';
         barFillEl.style.transform = 'scaleX(0.02)';
+
+        if (cleanTarget >= 75 && burstEl) {
+            spawnScoreSparkles(burstEl);
+        }
 
         const tick = (now) => {
             const elapsed = now - startTime;
@@ -265,31 +363,40 @@
 
             const currentVal = Math.round(cleanTarget * eased);
             const currentScale = Math.max(0.02, targetScale * eased);
+            const currentOffset = RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE - targetDashOffset) * eased;
             const liveColor = interpolateScoreColor(currentVal);
 
             numeralEl.textContent = String(currentVal);
             numeralEl.style.color = liveColor;
             barFillEl.style.transform = `scaleX(${currentScale.toFixed(4)})`;
             barFillEl.style.backgroundColor = liveColor;
+            if (ringEl) {
+                ringEl.style.strokeDashoffset = currentOffset.toFixed(2);
+                ringEl.style.stroke = liveColor;
+            }
 
             if (progress < 1) {
                 activeScoreRaf = requestAnimationFrame(tick);
             } else {
                 activeScoreRaf = null;
                 numeralEl.textContent = String(cleanTarget);
-                // Hand back final color to semantic CSS tier classes and free GPU memory
                 numeralEl.style.removeProperty('color');
                 numeralEl.style.removeProperty('will-change');
                 barFillEl.style.transform = `scaleX(${targetScale})`;
                 barFillEl.style.removeProperty('background-color');
                 barFillEl.style.removeProperty('will-change');
+                if (ringEl) {
+                    ringEl.style.strokeDashoffset = targetDashOffset.toFixed(2);
+                    ringEl.style.removeProperty('stroke');
+                    ringEl.style.removeProperty('will-change');
+                }
             }
         };
 
         activeScoreRaf = requestAnimationFrame(tick);
     };
 
-    // 8. Smooth Collapsible <details> Accordions (grid-template-rows 0fr <-> 1fr, no height animation)
+    // 9. Smooth Collapsible <details> Accordions
     const enhanceDisclosures = (root = document) => {
         const detailsList = root.querySelectorAll('details.js-smooth-disclosure');
         detailsList.forEach((details) => {
@@ -317,7 +424,6 @@
 
                 if (!details.open) {
                     details.open = true;
-                    // Next frame allows grid-template-rows 0fr -> 1fr transition to trigger
                     requestAnimationFrame(() => {
                         details.classList.add('is-open');
                         grid.classList.add('is-expanded');
@@ -338,9 +444,9 @@
         });
     };
 
-    // Boot shared page-level motion on DOMContentLoaded
     document.addEventListener('DOMContentLoaded', () => {
         initHeroLoadStagger();
+        initInteractiveTilt(document);
         observeScrollReveals(document);
         initSmartHeader();
         enhanceDisclosures(document);
@@ -348,6 +454,7 @@
 
     window.DecodeMotion = {
         prefersReducedMotion,
+        initInteractiveTilt,
         observeScrollReveals,
         transitionStage,
         startStatusRotator,

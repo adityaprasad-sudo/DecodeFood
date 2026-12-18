@@ -378,6 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const motion = window.DecodeMotion || {
         prefersReducedMotion: () => false,
+        initInteractiveTilt: () => {},
         observeScrollReveals: () => {},
         transitionStage: (_el, fn) => fn(),
         startStatusRotator: () => {},
@@ -387,7 +388,9 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const scrollStageIntoViewOnMobile = () => {
-        if (window.innerWidth < 960 && dossierStage) {
+        if (!dossierStage) return;
+        const rect = dossierStage.getBoundingClientRect();
+        if (window.innerWidth < 960 || rect.top < 40) {
             const behavior = motion.prefersReducedMotion() ? 'auto' : 'smooth';
             dossierStage.scrollIntoView({ behavior, block: 'start' });
         }
@@ -438,9 +441,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="skel-score-grid" aria-hidden="true">
                             <div class="skel-monolith">
                                 <div class="skel-bone" style="width:65%;height:12px;"></div>
-                                <div class="skel-bone" style="width:80%;height:56px;"></div>
-                                <div class="skel-bone" style="width:100%;height:6px;"></div>
-                                <div class="skel-bone" style="width:55%;height:12px;"></div>
+                                <div class="skel-ring-bone"></div>
+                                <div class="skel-bone" style="width:70%;height:18px;"></div>
                             </div>
                             <div class="skel-lines">
                                 <div class="skel-bone" style="width:32%;height:12px;"></div>
@@ -667,7 +669,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <span class="ledger-factor">${escapeHTML(item.label)}</span>
                             ${item.note ? `<span class="ledger-note">${escapeHTML(item.note)}</span>` : ''}
                         </td>
-                        <td class="ledger-delta ${cls}">${escapeHTML(disp)}</td>
+                        <td class="ledger-delta ${cls}"><span class="delta-pill">${escapeHTML(disp)}</span></td>
                     </tr>
                 `;
             }).join('');
@@ -697,17 +699,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     ${offlineNoticeHTML}
 
                     <div class="score-verdict-grid">
-                        <div class="score-monolith" aria-label="Health score ${escapeHTML(score)} out of 100">
+                        <div class="score-monolith tilt-surface" data-tilt-max="4" aria-label="Health score ${escapeHTML(score)} out of 100">
+                            <div class="score-confetti-burst" id="scoreConfettiBurst" aria-hidden="true"></div>
                             <span class="score-caption">Dossier Score</span>
-                            <div class="score-numeral-row">
-                                <span class="score-numeral ${tierClass}" id="liveScoreNumeral">${escapeHTML(score)}</span>
-                                <span class="score-denom">/100</span>
+
+                            <div class="score-ring-wrap">
+                                <svg class="score-ring-svg" viewBox="0 0 128 128" aria-hidden="true">
+                                    <circle class="score-ring-track" cx="64" cy="64" r="54"></circle>
+                                    <circle class="score-ring-progress ${tierClass}" id="liveScoreRingProgress" cx="64" cy="64" r="54"></circle>
+                                </svg>
+                                <div class="score-numeral-row">
+                                    <span class="score-numeral ${tierClass}" id="liveScoreNumeral">${escapeHTML(score)}</span>
+                                    <span class="score-denom">/ 100</span>
+                                </div>
                             </div>
+
                             <div class="score-band-bar" aria-hidden="true">
                                 <div class="score-band-fill ${tierClass}" id="liveScoreBarFill" style="transform:scaleX(${initialScale});"></div>
                             </div>
                             <div class="score-scale-ticks" aria-hidden="true"><span>0</span><span>50</span><span>100</span></div>
-                            <span class="score-tier-word ${tierClass}">${tierWord}</span>
+                            <span class="score-tier-word ${tierClass} stamp-animate">${tierWord}</span>
                         </div>
 
                         <div class="verdict-column result-stagger-item" style="--result-i:0;">
@@ -755,8 +766,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const numeralEl = document.getElementById('liveScoreNumeral');
             const barFillEl = document.getElementById('liveScoreBarFill');
-            motion.animateScoreMonolith(numeralEl, barFillEl, score);
+            const ringEl    = document.getElementById('liveScoreRingProgress');
+            const burstEl   = document.getElementById('scoreConfettiBurst');
+            motion.animateScoreMonolith(numeralEl, barFillEl, score, ringEl, burstEl);
             motion.enhanceDisclosures(dossierBody);
+            motion.initInteractiveTilt(dossierBody);
 
             document.getElementById('resultScanNextBtn')?.addEventListener('click', openCameraModalAndScan);
             document.getElementById('resultEditPrefsBtn')?.addEventListener('click', handleOpenPrefs);

@@ -1,31 +1,30 @@
 /* ==========================================================================
-   DECODEFOOD — MOTION SYSTEM (frontend/motion.css)
+   DECODEFOOD — FLUID & SPRING MOTION SYSTEM (frontend/motion.css)
    --------------------------------------------------------------------------
-   Intent:
-   - Cohesive, restrained editorial motion ("Apothecary & Grocer's Dossier").
-   - Compositor-safe: animates only `transform`, `opacity`, cheap colors, and
-     `grid-template-rows` for zero-layout-shift accordions.
-   - Never delays safety/allergen alerts.
-   - Strictly honors `prefers-reduced-motion: reduce` and background-tab pause.
+   Hack Club–inspired playful, fluid, high-60fps kinetic motion:
+   - Tactile neo-brutalist button lift & physical depression
+   - Spring-physics die-cut stickers, logo wiggle, and rubber-stamp slam
+   - Self-drawing hand-sketched SVG marker underline & radial score gauge
+   - Continuous GPU ticker marquee & idle mini-scanner sweep
+   - Confetti sparkle burst for clean scores; instant 0ms alert for conflicts
    ========================================================================== */
 
 :root {
-    /* Duration Tokens */
-    --dur-fast: 150ms;   /* Micro-interactions: press, chips, focus, hover */
-    --dur-base: 300ms;   /* State changes: nav hide/show, accordions, modals, crossfades */
-    --dur-slow: 600ms;   /* Reveals & hero moments: load stagger, scroll rise, score sync */
+    --dur-fast: 160ms;
+    --dur-base: 320ms;
+    --dur-slow: 680ms;
 
-    /* Easing Tokens (never default `ease` or `linear` except continuous loops) */
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
 
-    /* Stagger & Distance Tokens */
-    --stagger-step: 55ms;
-    --dist-sm: 8px;
-    --dist-md: 12px;
+    --stagger-step: 60ms;
+    --dist-sm: 10px;
+    --dist-md: 16px;
 }
 
-/* Pause continuous loops automatically when tab is hidden */
+/* Pause continuous loops automatically in background tabs */
 html.is-tab-hidden *,
 html.is-tab-hidden *::before,
 html.is-tab-hidden *::after {
@@ -33,57 +32,132 @@ html.is-tab-hidden *::after {
 }
 
 /* ==========================================================================
-   1. PAGE LOAD & SCROLL REVEALS (Hero stagger < 800ms total; once-only scroll)
+   1. INFINITE TICKER TAPE & LIVE STATUS PULSES
    ========================================================================== */
-@keyframes dfRevealUp {
-    from {
+@keyframes dfTickerScroll {
+    0%   { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.ticker-track {
+    animation: dfTickerScroll 28s linear infinite;
+}
+.ticker-wrap:hover .ticker-track {
+    animation-play-state: paused;
+}
+
+@keyframes dfPulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(1.32); opacity: 0.7; }
+}
+
+.live-pulse-dot {
+    animation: dfPulseDot 1.8s var(--ease-in-out) infinite;
+}
+
+/* Mini barcode laser sweep on idle stage */
+@keyframes dfMiniLaser {
+    0%   { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(0, 52px, 0); }
+}
+
+.mini-laser-beam {
+    animation: dfMiniLaser 1.9s var(--ease-in-out) infinite alternate;
+}
+
+.mini-scanner-art {
+    transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease-out);
+}
+.mini-scanner-art:hover {
+    transform: rotate(-1.5deg) translate3d(-2px, -3px, 0) scale(1.03);
+    box-shadow: 6px 6px 0 var(--ink);
+}
+
+/* ==========================================================================
+   2. HERO ENTRANCE, HAND-DRAWN SVG SCRIBBLE & SPRING STICKERS
+   ========================================================================== */
+@keyframes dfSpringRevealUp {
+    0% {
         opacity: 0;
-        transform: translate3d(0, var(--dist-md), 0);
+        transform: translate3d(0, var(--dist-md), 0) scale(0.97);
     }
-    to {
+    100% {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
     }
 }
 
 .load-reveal {
     opacity: 0;
-    animation: dfRevealUp var(--dur-slow) var(--ease-out) forwards;
+    animation: dfSpringRevealUp var(--dur-slow) var(--ease-out) forwards;
     animation-delay: calc(var(--stagger-i, 0) * var(--stagger-step));
-    /* Never block clicks while fading in */
-    pointer-events: auto;
 }
 
-/* IntersectionObserver once-only scroll reveal (gated on html.js-motion so no-JS never hides content) */
+/* Self-drawing hand-sketched SVG highlight stroke */
+@keyframes dfDrawScribble {
+    from { stroke-dashoffset: 320; }
+    to   { stroke-dashoffset: 0; }
+}
+
+.scribble-path {
+    stroke-dasharray: 320;
+    stroke-dashoffset: 320;
+    animation: dfDrawScribble 850ms var(--ease-out) 260ms forwards;
+}
+
+/* Playful Hack Club Sticker & Brand Stamp Physics */
+.brand-logo-stamp {
+    transition: transform var(--dur-base) var(--ease-spring);
+}
+.brand-mark:hover .brand-logo-stamp {
+    transform: rotate(8deg) scale(1.12);
+}
+
+.hc-pill-flag {
+    transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
+}
+.hc-pill-flag:hover {
+    transform: rotate(-3deg) translate3d(-1px, -2px, 0) scale(1.05);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.diecut-sticker {
+    transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
+}
+.diecut-sticker:hover {
+    transform: rotate(4deg) translate3d(0, -3px, 0) scale(1.07);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+.diecut-sticker.st-green:hover {
+    transform: rotate(-4deg) translate3d(0, -3px, 0) scale(1.07);
+}
+
+/* Once-only Scroll Reveals */
 html.js-motion [data-reveal] {
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translate3d(0, 14px, 0) scale(0.98);
     transition:
         opacity var(--dur-slow) var(--ease-out),
-        transform var(--dur-slow) var(--ease-out);
-    transition-delay: calc(var(--reveal-i, 0) * 50ms);
+        transform var(--dur-slow) var(--ease-spring),
+        box-shadow var(--dur-fast) var(--ease-out);
+    transition-delay: calc(var(--reveal-i, 0) * 65ms);
 }
 
 html.js-motion [data-reveal].is-revealed {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
 }
 
 /* ==========================================================================
-   2. SMART STICKY NAV (Hide on scroll down, return on scroll up)
+   3. NEO-BRUTALIST TACTILE BUTTONS, CARDS & SLIDING ARROWS
    ========================================================================== */
 .site-header {
     transition: transform var(--dur-base) var(--ease-in-out);
 }
-
 .site-header.nav-hidden {
     transform: translate3d(0, -100%, 0);
 }
 
-/* ==========================================================================
-   3. MICRO-INTERACTIONS: PRESS, LINK UNDERLINE DRAW, FOCUS RINGS
-   ========================================================================== */
-/* Tactile button press */
 .btn-primary,
 .btn-secondary,
 .btn-ghost,
@@ -93,16 +167,40 @@ html.js-motion [data-reveal].is-revealed {
 .ocr-trigger-btn,
 .tool-btn,
 .modal-close-btn,
-.menu-toggle-btn {
+.menu-toggle-btn,
+.link-btn {
     transition:
-        transform var(--dur-fast) var(--ease-out),
+        transform var(--dur-fast) var(--ease-spring),
+        box-shadow var(--dur-fast) var(--ease-out),
         background-color var(--dur-fast) var(--ease-in-out),
-        color var(--dur-fast) var(--ease-in-out),
-        border-color var(--dur-fast) var(--ease-in-out);
+        color var(--dur-fast) var(--ease-in-out);
 }
 
+/* Hover: physical lift up-left + deeper shadow */
+.btn-primary:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled) {
+    transform: translate3d(-2px, -2px, 0);
+    box-shadow: var(--shadow-btn-hover);
+}
+
+.btn-ghost:hover:not(:disabled),
+.btn-compact:hover:not(:disabled),
+.diet-trigger-btn:hover,
+.sample-chip:hover,
+.ocr-trigger-btn:hover,
+.tool-btn:hover,
+.link-btn:hover {
+    transform: translate3d(-1.5px, -1.5px, 0);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+/* Active press: physical snap into the shadow! */
 .btn-primary:active:not(:disabled),
-.btn-secondary:active:not(:disabled),
+.btn-secondary:active:not(:disabled) {
+    transform: translate3d(3px, 3px, 0) !important;
+    box-shadow: 1px 1px 0 var(--ink) !important;
+}
+
 .btn-ghost:active:not(:disabled),
 .btn-compact:active:not(:disabled),
 .diet-trigger-btn:active,
@@ -110,106 +208,95 @@ html.js-motion [data-reveal].is-revealed {
 .ocr-trigger-btn:active,
 .tool-btn:active,
 .modal-close-btn:active,
-.menu-toggle-btn:active {
-    transform: scale(0.98);
+.menu-toggle-btn:active,
+.link-btn:active {
+    transform: translate3d(2px, 2px, 0) !important;
+    box-shadow: 0px 0px 0 var(--ink) !important;
 }
 
-/* Animated focus ring settle */
-@keyframes dfFocusRingIn {
-    from {
-        outline-offset: 5px;
-    }
-    to {
-        outline-offset: 2px;
-    }
+/* Sliding Hack Club Arrow inside CTAs */
+.btn-arrow {
+    transition: transform var(--dur-fast) var(--ease-spring);
+}
+.btn-primary:hover .btn-arrow,
+.btn-secondary:hover .btn-arrow,
+.sample-chip:hover .btn-arrow {
+    transform: translate3d(4px, 0, 0);
 }
 
-:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    animation: dfFocusRingIn var(--dur-fast) var(--ease-out);
+/* Interactive Card Hover Lift & Cursor Spotlight Sheen */
+.glossary-row,
+.finding-group,
+.profile-strip {
+    transition:
+        transform var(--dur-base) var(--ease-spring),
+        box-shadow var(--dur-base) var(--ease-out);
+}
+.glossary-row:hover,
+.finding-group:hover,
+.profile-strip:hover {
+    transform: translate3d(-2px, -3px, 0);
+    box-shadow: 6px 6px 0 var(--ink);
 }
 
-/* Link underline draw on hover (compositor scaleX, left-to-right) */
-.nav-links a {
+.tilt-surface {
+    transform-style: preserve-3d;
+    transition: box-shadow var(--dur-base) var(--ease-out);
+}
+.tilt-surface:hover .tilt-sheen {
+    opacity: 1;
+}
+.tilt-sheen {
+    transition: opacity var(--dur-base) var(--ease-out);
+}
+
+/* Link underline draw */
+.footer-links a,
+.editorial-section a {
     position: relative;
-    border-bottom-color: transparent !important;
+    text-decoration: none;
 }
-
-.nav-links a::after,
 .footer-links a::after,
-.editorial-section a::after,
-.link-btn::after {
+.editorial-section a::after {
     content: "";
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 2px;
-    height: 1.5px;
-    background-color: currentColor;
+    bottom: -2px;
+    height: 2px;
+    background-color: var(--hc-red);
     transform: scaleX(0);
     transform-origin: left center;
     transition: transform var(--dur-base) var(--ease-out);
-    pointer-events: none;
 }
-
-.nav-links a[aria-current="page"]::after {
-    height: 2px;
-    transform: scaleX(1);
-}
-
-.footer-links a,
-.editorial-section a,
-.link-btn {
-    position: relative;
-    text-decoration: none;
-}
-
-.footer-links a::after,
-.editorial-section a::after {
-    bottom: -1px;
-    height: 1px;
-}
-
-.link-btn {
-    border-bottom: 1px solid var(--rule-color);
-    padding-bottom: 2px;
-}
-
-.link-btn::after {
-    left: var(--sp-2);
-    right: var(--sp-2);
-    bottom: -1px;
-    height: 1.5px;
-    transform: scaleX(0);
-}
-
-.nav-links a:hover::after,
-.nav-links a:focus-visible::after,
 .footer-links a:hover::after,
 .footer-links a:focus-visible::after,
 .editorial-section a:hover::after,
-.editorial-section a:focus-visible::after,
-.link-btn:hover::after,
-.link-btn:focus-visible::after {
+.editorial-section a:focus-visible::after {
     transform: scaleX(1);
 }
 
-/* Smooth collapsible disclosures (grid-template-rows 0fr -> 1fr + rotating '+' icon) */
+/* Smooth Collapsible Accordions (grid-template-rows 0fr <-> 1fr) */
 .disclosure-trigger-icon {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+    background-color: var(--sheet);
     font-family: var(--font-mono);
-    font-size: 1rem;
+    font-size: 0.95rem;
     line-height: 1;
-    transition: transform var(--dur-base) var(--ease-in-out);
-}
-
-.ingredients-disclosure summary::after {
-    display: none;
+    transition:
+        transform var(--dur-base) var(--ease-spring),
+        background-color var(--dur-fast) var(--ease-in-out);
 }
 
 .is-open > summary .disclosure-trigger-icon {
     transform: rotate(45deg);
+    background-color: var(--hc-yellow);
 }
 
 .disclosure-grid {
@@ -217,8 +304,8 @@ html.js-motion [data-reveal].is-revealed {
     grid-template-rows: 0fr;
     opacity: 0;
     transition:
-        grid-template-rows var(--dur-base) var(--ease-in-out),
-        opacity var(--dur-base) var(--ease-in-out);
+        grid-template-rows var(--dur-base) var(--ease-fluid),
+        opacity var(--dur-base) var(--ease-out);
 }
 
 .disclosure-grid.is-expanded,
@@ -233,7 +320,7 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
 }
 
 /* ==========================================================================
-   4. MODAL & VIEW TRANSITIONS (Scan, Result, Add-Product, Preferences)
+   4. VIEW TRANSITIONS & SPRING MODAL SHEETS
    ========================================================================== */
 #dossierStage {
     view-transition-name: dossier-stage;
@@ -242,33 +329,30 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
 ::view-transition-old(dossier-stage) {
     animation: dfVtFadeOut var(--dur-fast) var(--ease-in-out) forwards;
 }
-
 ::view-transition-new(dossier-stage) {
-    animation: dfVtSlideIn var(--dur-base) var(--ease-out) forwards;
+    animation: dfVtPopIn var(--dur-base) var(--ease-fluid) forwards;
 }
 
 @keyframes dfVtFadeOut {
-    from { opacity: 1; }
-    to   { opacity: 0; }
+    from { opacity: 1; transform: scale(1); }
+    to   { opacity: 0; transform: scale(0.985); }
 }
 
-@keyframes dfVtSlideIn {
+@keyframes dfVtPopIn {
     from {
         opacity: 0;
-        transform: translate3d(0, var(--dist-sm), 0);
+        transform: translate3d(0, var(--dist-sm), 0) scale(0.985);
     }
     to {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0) scale(1);
     }
 }
 
-/* Fallback stage crossfade when View Transitions API is unsupported */
 .dossier-body.stage-fallback-enter {
-    animation: dfVtSlideIn var(--dur-base) var(--ease-out);
+    animation: dfVtPopIn var(--dur-base) var(--ease-fluid);
 }
 
-/* Modal overlay & sheet transitions (visibility + opacity so close can animate smoothly) */
 .modal-overlay {
     display: flex;
     opacity: 0;
@@ -278,7 +362,6 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
         opacity var(--dur-base) var(--ease-out),
         visibility 0s linear var(--dur-base);
 }
-
 .modal-overlay.open {
     opacity: 1;
     visibility: visible;
@@ -289,63 +372,58 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
 }
 
 .modal-sheet {
-    transform: translate3d(0, var(--dist-md), 0) scale(0.985);
+    transform: translate3d(0, 20px, 0) scale(0.94);
     opacity: 0;
     transition:
-        transform var(--dur-base) var(--ease-out),
-        opacity var(--dur-base) var(--ease-out);
+        transform var(--dur-base) var(--ease-spring),
+        opacity var(--dur-fast) var(--ease-out);
 }
-
 .modal-overlay.open .modal-sheet {
     transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
 }
 
-/* Mobile menu dropdown subtle reveal */
 @media (max-width: 767px) {
     .nav-links.open {
-        animation: dfVtSlideIn var(--dur-fast) var(--ease-out);
+        animation: dfVtPopIn var(--dur-fast) var(--ease-spring);
     }
 }
 
 /* ==========================================================================
-   5. SCANNER SCREEN: CORNER BRACKETS, SWEEP LINE, & BARCODE LOCK-IN CONFIRM
+   5. CAMERA SCANNER: BRACKETS, LASER SWEEP & LOCK-IN FLASH
    ========================================================================== */
 .reticle-guide {
     border: none !important;
-    transition: transform var(--dur-fast) var(--ease-out);
+    transition: transform var(--dur-fast) var(--ease-spring);
 }
 
 .reticle-corner {
     position: absolute;
-    width: 24px;
-    height: 24px;
-    border-color: var(--sheet);
+    width: 26px;
+    height: 26px;
+    border-color: var(--hc-yellow);
     border-style: solid;
     border-width: 0;
-    opacity: 0.55;
+    opacity: 0.65;
     transition:
-        transform var(--dur-fast) var(--ease-out),
+        transform var(--dur-fast) var(--ease-spring),
         border-color var(--dur-fast) var(--ease-in-out),
         opacity var(--dur-base) var(--ease-in-out);
 }
+.reticle-corner.tl { top: 0; left: 0; border-top-width: 3.5px; border-left-width: 3.5px; border-top-left-radius: 4px; }
+.reticle-corner.tr { top: 0; right: 0; border-top-width: 3.5px; border-right-width: 3.5px; border-top-right-radius: 4px; }
+.reticle-corner.bl { bottom: 0; left: 0; border-bottom-width: 3.5px; border-left-width: 3.5px; border-bottom-left-radius: 4px; }
+.reticle-corner.br { bottom: 0; right: 0; border-bottom-width: 3.5px; border-right-width: 3.5px; border-bottom-right-radius: 4px; }
 
-.reticle-corner.tl { top: 0; left: 0; border-top-width: 2.5px; border-left-width: 2.5px; }
-.reticle-corner.tr { top: 0; right: 0; border-top-width: 2.5px; border-right-width: 2.5px; }
-.reticle-corner.bl { bottom: 0; left: 0; border-bottom-width: 2.5px; border-left-width: 2.5px; }
-.reticle-corner.br { bottom: 0; right: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; }
-
-/* Permission waiting state: calm bracket breathing (paused unless modal is open) */
 @keyframes dfBracketWait {
-    0%, 100% { opacity: 0.42; }
-    50%      { opacity: 0.85; }
+    0%, 100% { opacity: 0.45; transform: scale(1); }
+    50%      { opacity: 0.95; transform: scale(1.03); }
 }
 
 .modal-overlay.open .camera-frame.is-awaiting .reticle-corner {
-    animation: dfBracketWait 1.6s var(--ease-in-out) infinite;
+    animation: dfBracketWait 1.4s var(--ease-in-out) infinite;
 }
 
-/* Live scanning state: crisp brackets + sweeping scan line (pure translateY, paused when inactive) */
 .camera-frame .reticle-rule {
     opacity: 0;
     transform: translate3d(0, -52px, 0);
@@ -359,55 +437,51 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
 
 .modal-overlay.open .camera-frame.is-scanning .reticle-corner {
     opacity: 1;
+    border-color: var(--sheet);
     animation: none;
 }
-
 .modal-overlay.open .camera-frame.is-scanning .reticle-rule {
-    opacity: 0.92;
-    animation: dfScanSweep 2.1s var(--ease-in-out) infinite alternate;
+    opacity: 0.95;
+    animation: dfScanSweep 1.8s var(--ease-in-out) infinite alternate;
 }
 
-/* Barcode read confirmation: brackets lock inward + subtle flash */
 .reticle-flash {
     position: absolute;
     inset: 0;
-    background-color: var(--sheet);
+    background-color: var(--hc-green-bright);
     opacity: 0;
     pointer-events: none;
     z-index: 4;
 }
 
 @keyframes dfScanFlash {
-    0%   { opacity: 0.36; }
+    0%   { opacity: 0.42; }
     100% { opacity: 0; }
 }
 
 .camera-frame.is-locked .reticle-guide {
-    transform: translate(-50%, -56%) scale(0.93);
+    transform: translate(-50%, -54%) scale(0.92);
 }
-
 .camera-frame.is-locked .reticle-corner {
     opacity: 1;
-    border-color: #52B788;
+    border-color: var(--hc-green-bright);
     animation: none;
 }
-
 .camera-frame.is-locked .reticle-rule {
     animation-play-state: paused;
-    background-color: #52B788;
+    background-color: var(--hc-green-bright);
     opacity: 1;
 }
-
 .camera-frame.is-locked .reticle-flash {
-    animation: dfScanFlash 220ms var(--ease-out) forwards;
+    animation: dfScanFlash 240ms var(--ease-out) forwards;
 }
 
 /* ==========================================================================
-   6. ANALYZING STATE: DOSSIER SKELETON + CROSSFADING STATUS STEPS
+   6. ANALYZING STATE: KINETIC DOSSIER SKELETON + ROTATING STEPS
    ========================================================================== */
 @keyframes dfSkeletonPulse {
-    0%, 100% { opacity: 0.45; }
-    50%      { opacity: 0.88; }
+    0%, 100% { opacity: 0.42; }
+    50%      { opacity: 0.92; }
 }
 
 .dossier-skeleton {
@@ -425,42 +499,48 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
     border-bottom: var(--rule-heavy);
 }
 
-/* Fixed height status step slot prevents any vertical layout shift during crossfades */
 .rotating-status-slot {
     position: relative;
-    min-height: 28px;
+    min-height: 30px;
     display: flex;
     align-items: center;
+    gap: var(--sp-2);
 }
 
 .rotating-status-text {
     font-family: var(--font-display);
-    font-size: var(--text-lg);
-    font-weight: 600;
+    font-size: var(--text-xl);
+    font-weight: 700;
     color: var(--ink);
     transition:
         opacity var(--dur-base) var(--ease-in-out),
-        transform var(--dur-base) var(--ease-in-out);
+        transform var(--dur-base) var(--ease-spring);
 }
-
 .rotating-status-text.is-swapping {
     opacity: 0;
-    transform: translate3d(0, -6px, 0);
+    transform: translate3d(0, -8px, 0) scale(0.98);
 }
 
 .rotating-step-counter {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
-    color: var(--accent);
+    font-weight: 700;
+    background-color: var(--hc-yellow);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    box-shadow: 2px 2px 0 var(--ink);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     white-space: nowrap;
 }
 
 .skel-bone {
     background-color: var(--wash);
+    border: 1.5px solid #DED9CC;
     border-radius: var(--radius-sm);
-    animation: dfSkeletonPulse 1.5s var(--ease-in-out) infinite;
+    animation: dfSkeletonPulse 1.3s var(--ease-in-out) infinite;
 }
 
 .skel-score-grid {
@@ -468,23 +548,33 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
     grid-template-columns: 1fr;
     gap: var(--sp-5);
     padding-bottom: var(--sp-6);
-    border-bottom: var(--rule-hairline);
+    border-bottom: 2px dashed var(--rule-color);
 }
-@media (min-width: 580px) {
+@media (min-width: 600px) {
     .skel-score-grid {
-        grid-template-columns: 175px 1fr;
+        grid-template-columns: 205px 1fr;
         gap: var(--sp-6);
     }
 }
 
 .skel-monolith {
-    height: 154px;
-    border: var(--rule-hairline);
+    height: 196px;
+    border: var(--rule-firm);
+    border-radius: var(--radius-md);
     background-color: var(--paper);
     padding: var(--sp-4);
     display: flex;
     flex-direction: column;
+    align-items: center;
     justify-content: space-between;
+}
+
+.skel-ring-bone {
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    border: 10px solid var(--wash);
+    animation: dfSkeletonPulse 1.3s var(--ease-in-out) infinite;
 }
 
 .skel-lines {
@@ -497,7 +587,7 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
 .skel-two-col {
     display: grid;
     grid-template-columns: 1fr;
-    gap: var(--sp-6);
+    gap: var(--sp-5);
 }
 @media (min-width: 640px) {
     .skel-two-col {
@@ -506,16 +596,13 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
 }
 
 /* ==========================================================================
-   7. RESULT REVEAL (HERO MOMENT)
-   - Conflicts & safety warnings NEVER animate or delay (0ms, instant opacity: 1).
-   - Score bar uses compositor `transform: scaleX()` (never `width`).
-   - Secondary details stagger in smoothly after the score settles.
+   7. RESULT REVEAL: INSTANT CONFLICTS + STAMP SLAM + CONFETTI SPARKLES
    ========================================================================== */
+/* Safety/allergen banners NEVER wait on stagger — visible at 0ms */
 .conflict-banner,
 .rules-fallback-notice,
 .result-identity {
     opacity: 1 !important;
-    transform: none !important;
     animation: none !important;
 }
 
@@ -523,131 +610,151 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
     width: 100% !important;
     transform-origin: left center;
     transform: scaleX(0);
-    transition: none !important; /* Driven in frame-accurate sync by motion.js */
+    transition: none !important;
 }
 
-.score-numeral {
-    transition: color var(--dur-fast) var(--ease-in-out);
+/* Rubber-Stamp Slam onto Score Card */
+@keyframes dfStampSlam {
+    0% {
+        opacity: 0;
+        transform: rotate(-10deg) scale(1.45);
+    }
+    70% {
+        opacity: 1;
+        transform: rotate(-1deg) scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: rotate(-2deg) scale(1);
+    }
+}
+
+.score-tier-word.stamp-animate {
+    animation: dfStampSlam 420ms var(--ease-spring) 380ms both;
+}
+
+/* Vector Sparkle Pop for High-Scoring Products (>= 75) */
+@keyframes dfSparkleBurst {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg);
+    }
+    70% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(var(--tx, 40px), var(--ty, -40px), 0) scale(1.1) rotate(var(--rot, 95deg));
+    }
+}
+
+.sparkle-dot {
+    opacity: 0;
+    animation: dfSparkleBurst 720ms var(--ease-out) 360ms forwards;
 }
 
 .result-stagger-item {
     opacity: 0;
-    animation: dfRevealUp var(--dur-base) var(--ease-out) forwards;
-    animation-delay: calc(160ms + (var(--result-i, 0) * 45ms));
+    animation: dfSpringRevealUp var(--dur-base) var(--ease-out) forwards;
+    animation-delay: calc(150ms + (var(--result-i, 0) * 50ms));
 }
 
 /* ==========================================================================
-   8. PREFERENCES: CHIP FEEDBACK & ZERO-CLS SAVED CONFIRMATION
+   8. PREFERENCES: BOUNCY CHIPS & ZERO-CLS CONFIRMATION
    ========================================================================== */
 .toggle-chip {
     transition:
-        transform var(--dur-fast) var(--ease-out),
+        transform var(--dur-fast) var(--ease-spring),
+        box-shadow var(--dur-fast) var(--ease-out),
         background-color var(--dur-fast) var(--ease-in-out),
-        color var(--dur-fast) var(--ease-in-out),
-        border-color var(--dur-fast) var(--ease-in-out);
+        color var(--dur-fast) var(--ease-in-out);
 }
-
+.toggle-chip:hover {
+    transform: translate3d(-1px, -2px, 0);
+    box-shadow: 3px 3px 0 var(--ink);
+}
 .toggle-chip:active {
-    transform: scale(0.95);
+    transform: translate3d(1px, 1px, 0) scale(0.95);
+    box-shadow: 1px 1px 0 var(--ink);
 }
 
 @keyframes dfChipSelectPop {
-    0%   { transform: scale(0.96); }
-    60%  { transform: scale(1.03); }
-    100% { transform: scale(1); }
+    0%   { transform: scale(0.92); }
+    60%  { transform: scale(1.08) rotate(-1.5deg); }
+    100% { transform: scale(1) rotate(0deg); }
 }
-
 .toggle-chip.just-toggled {
-    animation: dfChipSelectPop var(--dur-fast) var(--ease-out);
+    animation: dfChipSelectPop 220ms var(--ease-spring);
 }
 
 @keyframes dfBadgePop {
-    0%   { transform: scale(0.88); }
-    60%  { transform: scale(1.1); }
+    0%   { transform: scale(0.8); }
+    60%  { transform: scale(1.22); }
     100% { transform: scale(1); }
 }
-
 .diet-count-tag.badge-updated {
-    animation: dfBadgePop var(--dur-base) var(--ease-out);
+    animation: dfBadgePop var(--dur-base) var(--ease-spring);
 }
 
-/* Reserved min-height: 20px ensures zero layout shift when feedback fades in/out */
 .prefs-feedback {
     min-height: 20px;
     opacity: 0;
-    transform: translate3d(0, 4px, 0);
+    transform: translate3d(0, 5px, 0);
     transition:
         opacity var(--dur-fast) var(--ease-out),
-        transform var(--dur-fast) var(--ease-out);
+        transform var(--dur-fast) var(--ease-spring);
 }
-
 .prefs-feedback.is-visible {
     opacity: 1;
     transform: translate3d(0, 0, 0);
 }
 
 /* ==========================================================================
-   9. PREFERS-REDUCED-MOTION: REMOVE MOVEMENT, KEEP SIMPLE OPACITY OR INSTANT
+   9. PREFERS-REDUCED-MOTION SAFEGUARDS
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
     .load-reveal,
-    .result-stagger-item {
+    .result-stagger-item,
+    .score-tier-word.stamp-animate {
         opacity: 1 !important;
         transform: none !important;
         animation: none !important;
     }
-
+    .scribble-path {
+        stroke-dashoffset: 0 !important;
+        animation: none !important;
+    }
     html.js-motion [data-reveal] {
         opacity: 1 !important;
         transform: none !important;
         transition: none !important;
     }
-
     .site-header,
-    .site-header.nav-hidden {
-        transform: none !important;
-        transition: none !important;
-    }
-
-    .modal-overlay {
-        transition:
-            opacity var(--dur-fast) var(--ease-in-out),
-            visibility 0s linear var(--dur-fast) !important;
-    }
-    .modal-overlay.open {
-        transition:
-            opacity var(--dur-fast) var(--ease-in-out),
-            visibility 0s linear 0s !important;
-    }
-
+    .site-header.nav-hidden,
     .modal-sheet,
     .modal-overlay.open .modal-sheet,
     .prefs-feedback,
-    .rotating-status-text,
-    .btn-primary:active:not(:disabled),
-    .btn-secondary:active:not(:disabled),
-    .btn-ghost:active:not(:disabled),
-    .btn-compact:active:not(:disabled),
-    .toggle-chip:active {
+    .rotating-status-text {
         transform: none !important;
+        transition: none !important;
     }
-
-    .toggle-chip.just-toggled,
-    .diet-count-tag.badge-updated,
-    :focus-visible,
+    .ticker-track,
+    .live-pulse-dot,
+    .mini-laser-beam,
     .skel-bone,
+    .skel-ring-bone,
     .reticle-rule,
     .reticle-corner,
     .reticle-flash,
-    .dossier-body.stage-fallback-enter {
+    .sparkle-dot,
+    .toggle-chip.just-toggled,
+    .diet-count-tag.badge-updated {
         animation: none !important;
     }
-
     .disclosure-grid,
     .disclosure-trigger-icon {
         transition: none !important;
     }
-
     ::view-transition-old(dossier-stage),
     ::view-transition-new(dossier-stage) {
         animation-duration: 1ms !important;
@@ -656,26 +763,26 @@ details[open]:not([data-motion-enhanced="true"]) .disclosure-grid {
 
 html.force-reduced-motion .load-reveal,
 html.force-reduced-motion .result-stagger-item,
+html.force-reduced-motion .score-tier-word.stamp-animate,
 html.force-reduced-motion[class*="js-motion"] [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;
     transition: none !important;
 }
-html.force-reduced-motion .site-header,
-html.force-reduced-motion .site-header.nav-hidden,
-html.force-reduced-motion .modal-sheet,
-html.force-reduced-motion .prefs-feedback,
-html.force-reduced-motion .rotating-status-text {
-    transform: none !important;
-}
-html.force-reduced-motion .skel-bone,
-html.force-reduced-motion .reticle-rule,
-html.force-reduced-motion .reticle-corner,
-html.force-reduced-motion .toggle-chip.just-toggled {
+html.force-reduced-motion .scribble-path {
+    stroke-dashoffset: 0 !important;
     animation: none !important;
 }
-html.force-reduced-motion .disclosure-grid,
-html.force-reduced-motion .disclosure-trigger-icon {
-    transition: none !important;
+html.force-reduced-motion .ticker-track,
+html.force-reduced-motion .live-pulse-dot,
+html.force-reduced-motion .mini-laser-beam,
+html.force-reduced-motion .skel-bone,
+html.force-reduced-motion .skel-ring-bone,
+html.force-reduced-motion .sparkle-dot {
+    animation: none !important;
+}
+html.force-reduced-motion .site-header,
+html.force-reduced-motion .site-header.nav-hidden {
+    transform: none !important;
 }
