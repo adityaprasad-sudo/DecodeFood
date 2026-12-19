@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="motion.css">
     <link rel="stylesheet" href="flux-lines.css">
+    <link rel="stylesheet" href="tech-text.css">
     <link rel="stylesheet" href="diet-profile.css">
 </head>
 <body>
@@ -62,14 +63,18 @@
                         <span class="diecut-sticker st-green">100% Free</span>
                     </div>
 
-                    <h1 class="editorial-headline" id="heroHeading" data-hero-stagger>
-                        Read the back of the pack in
-                        <span class="scribble-highlight">
-                            plain English.
-                            <svg class="scribble-svg" viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
-                                <path class="scribble-path" d="M3 11 C 58 4, 128 14, 185 7 C 208 5, 224 9, 237 8" />
-                            </svg>
+                    <h1 class="editorial-headline has-tech-text" id="heroHeading" data-hero-stagger>
+                        <span class="tech-text-sr">Read the back of the pack in plain English.</span>
+                        <span class="tech-text-fallback" aria-hidden="true">
+                            Read the back of the pack in
+                            <span class="scribble-highlight">
+                                plain English.
+                                <svg class="scribble-svg" viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true">
+                                    <path class="scribble-path" d="M3 11 C 58 4, 128 14, 185 7 C 208 5, 224 9, 237 8" />
+                                </svg>
+                            </span>
                         </span>
+                        <div id="heroTechTextMount" class="tech-text-hero-mount" aria-hidden="true"></div>
                     </h1>
 
                     <p class="editorial-lede" data-hero-stagger>
@@ -379,6 +384,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <script src="flux-lines.js" defer></script>
+    <script src="tech-text.js" defer></script>
     <script src="count-up.js" defer></script>
     <script src="doodles.js" defer></script>
     <script src="diet-profile.js" defer></script>

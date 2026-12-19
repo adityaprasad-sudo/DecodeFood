@@ -60,6 +60,10 @@ All screens—including the Scanner Workbench, Dossier Result, Method/Disclaimer
   2. **Ingredient & Nutrient Quantity vs. Safe-Limit Bars** — rolls each food's gram/kcal reading alongside GSAP bar fill and hover replay.
   3. **Diet Profile Daily Reference Targets** — rolls daily `kcal` and macro gram targets (`Protein`, `Complex Carbs`, `Healthy Fats`, `Dietary Fiber`).
 
+### `<TechText />` Interactive CAD Headline (`frontend/tech-text.js`, `frontend/tech-text.css`)
+- Mounted on `"Read the back of the pack in plain English."` inside `#heroHeading` (`#heroTechTextMount`), paired with a screen-reader-accessible `<span class="tech-text-sr">` and progressive fallback.
+- Exposes `window.DecodeTechText.mount(hostEl, options)` supporting multi-line word wrapping (`multiline: true`), dashed vector silhouette letter reveals (`reveal: 'letter' | 'area'`), gliding `#EC3750` CAD selection frames with 4 corner handles, glyph `W × H` / drag `Δx, Δy` dimension labels, seeded blinking pixel specks, spring-physics draggable glyphs, and `clickKick` neighbor ripples.
+
 ---
 
 ## 4. Adding New Hand-Drawn SVG Doodles (`frontend/doodles.js`)

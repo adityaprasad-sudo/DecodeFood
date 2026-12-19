@@ -1,0 +1,47 @@
+/* ==========================================================================
+   React Bits <TechText /> — Component Styles (frontend/tech-text.css)
+   ========================================================================== */
+
+.tech-text {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    touch-action: pan-y;
+    user-select: none;
+}
+
+.tech-text-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Editorial Hero Headline wrapper around <TechText /> */
+.editorial-headline.has-tech-text {
+    position: relative;
+    margin-top: var(--sp-2);
+}
+
+.editorial-headline .tech-text-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.tech-text-hero-mount {
+    /* Small bleed so CAD selection handles & pixel specks on edge letters never clip */
+    width: calc(100% + 16px);
+    margin-left: -8px;
+    min-height: 148px;
+}
+
+/* Progressive enhancement fallback before JS mounts */
+.editorial-headline.tech-mounted .tech-text-fallback {
+    display: none;
+}
