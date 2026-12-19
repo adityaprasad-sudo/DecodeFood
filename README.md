@@ -12,7 +12,7 @@ learn more about vscode in line suggestions here:- https://code.visualstudio.com
 # Features
 
 - Barcode Scanning :- uses htmlQR code scanner libraries and https://world.openfoodfacts.org/ api to fetch product details.
-Do Note: - not every product is available in the world.openfoodfacts database for that i designed a visionary model to read the ingredients directly from the package
+Do Note: - not every product is available in the world.openfoodfacts database for that i designed a visionary model to read the ingredients directly from the package.
     
 -   Vision Model :- upload a photo of the package ingredients if the barcode isnt working, (this uses Nvidia nemotron nano 12b v2 vl)
     
