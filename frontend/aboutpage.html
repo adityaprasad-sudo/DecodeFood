@@ -9,8 +9,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="motion.css">
+    <link rel="stylesheet" href="flux-lines.css">
+    <link rel="stylesheet" href="diet-profile.css">
 </head>
 <body>
+    <div id="fluxLinesBg" class="flux-lines-bg-root" aria-hidden="true"></div>
     <a class="skip-link" href="#mainContent">Skip to main content</a>
 
     <header class="site-header">
@@ -91,10 +94,11 @@
                     <h2>Project Credits &amp; Architecture</h2>
                     <dl class="spec-dl">
                         <div class="spec-dl-row">
-                            <dt>Author</dt>
-                            <dd>Aditya Prasad (<a href="https://www.linkedin.com/in/aditya-prasad-112847403" target="_blank" rel="noopener noreferrer">@Aditya Prasad</a>)</dd>
-                            <dd>Sajal Aggrawal (<a href="https://www.linkedin.com/in/iamsajal17/" target="_blank" rel="noopener noreferrer">@Sajal Aggrawal</a>)</dd>
-
+                            <dt>Authors</dt>
+                            <dd class="spec-authors-list">
+                                <span>Aditya Prasad (<a href="https://www.linkedin.com/in/aditya-prasad-112847403" target="_blank" rel="noopener noreferrer">@Aditya Prasad</a>)</span>
+                                <span>Sajal Aggrawal (<a href="https://www.linkedin.com/in/iamsajal17/" target="_blank" rel="noopener noreferrer">@Sajal Aggrawal</a>)</span>
+                            </dd>
                         </div>
                         <div class="spec-dl-row">
                             <dt>Product Data</dt>
@@ -122,6 +126,7 @@
     </footer>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+    <script src="flux-lines.js" defer></script>
     <script src="motion.js" defer></script>
     <script>
         const navToggle = document.getElementById('navToggle');

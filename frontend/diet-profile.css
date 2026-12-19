@@ -1,0 +1,613 @@
+/* ==========================================================================
+   DECODEFOOD — STORYBOOK "DIET PROFILE" DISPLAY SCREEN (frontend/diet-profile.css)
+   --------------------------------------------------------------------------
+   Uses strictly DecodeFood theme tokens (`--paper`, `--sheet`, `--wash`, `--ink`,
+   `--graphite`, `--hc-red`, `--hc-orange`, `--hc-yellow`, `--hc-green`, `--hc-blue`,
+   `--font-display`, `--font-body`, `--font-mono`) extended only via tints/shades.
+   ========================================================================== */
+
+/* Persistent Post-Save "View Diet Profile" Button in Header & Intake Rail */
+.view-profile-pill-btn {
+    min-height: 44px;
+    padding: 0 var(--sp-4);
+    background-color: #D5F5E3;
+    color: var(--ink);
+    border: var(--rule-firm);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-sm);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    transition:
+        transform var(--dur-fast) var(--ease-spring),
+        box-shadow var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-in-out);
+}
+.view-profile-pill-btn:hover {
+    background-color: var(--hc-yellow);
+    transform: translate3d(-1.5px, -1.5px, 0);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+.view-profile-pill-btn:active {
+    transform: translate3d(2px, 2px, 0);
+    box-shadow: 0 0 0 var(--ink);
+}
+.view-profile-pill-btn[hidden] {
+    display: none !important;
+}
+
+.workbench-grid[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 640px) {
+    .masthead {
+        flex-wrap: wrap;
+        padding-top: var(--sp-2);
+        padding-bottom: var(--sp-2);
+        gap: var(--sp-2);
+    }
+    .header-controls {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-left: auto;
+    }
+    .view-profile-pill-btn,
+    .diet-trigger-btn {
+        padding: 0 var(--sp-3);
+        font-size: var(--text-xs);
+        min-height: 40px;
+    }
+}
+
+.rail-profile-summary-btn {
+    width: 100%;
+    margin-top: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+    background-color: #FFFDF7;
+    border: var(--rule-firm);
+    border-radius: var(--radius-sm);
+    box-shadow: 3px 3px 0 var(--ink);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition:
+        transform var(--dur-fast) var(--ease-spring),
+        box-shadow var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-in-out);
+}
+.rail-profile-summary-btn:hover {
+    background-color: #FFF8E1;
+    transform: translate3d(-2px, -2px, 0);
+    box-shadow: 5px 5px 0 var(--ink);
+}
+.rail-profile-summary-btn[hidden] {
+    display: none !important;
+}
+.rail-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--hc-green);
+}
+.rail-summary-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+.rail-mini-tag {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--ink);
+    background-color: var(--sheet);
+    color: var(--ink);
+}
+.rail-mini-tag.t-allergy { background-color: #FFD8DF; color: var(--danger-ink); }
+.rail-mini-tag.t-disease { background-color: #FFE6CF; color: var(--caution-ink); }
+.rail-mini-tag.t-diet    { background-color: #D5F5E3; color: var(--ok-ink); }
+.rail-mini-tag.t-goal    { background-color: #DCEEFF; color: var(--ink); }
+.rail-mini-tag.t-avoid   { background-color: #FFF4C7; color: var(--ink); }
+
+/* Disease chip variant in Preferences Sheet */
+.toggle-chip.disease-variant[aria-pressed="true"] {
+    background-color: var(--hc-orange);
+    border-color: var(--ink);
+    color: var(--ink);
+}
+
+/* Authors list fix on aboutpage.html */
+.spec-authors-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* ==========================================================================
+   FULL-STAGE STORYBOOK DIET PROFILE SCENE
+   ========================================================================== */
+.storybook-profile-view {
+    position: relative;
+    width: 100%;
+    min-height: calc(100dvh - 130px);
+    padding: var(--sp-6) var(--sp-3) var(--sp-12);
+    border: var(--rule-heavy);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    /* Warm paper-textured base + fiber noise + soft vignette */
+    background-color: #F4EFE3;
+    background-image:
+        radial-gradient(ellipse at center, rgba(255, 253, 247, 0.5) 0%, rgba(226, 217, 198, 0.55) 100%),
+        repeating-linear-gradient(
+            0deg,
+            rgba(23, 28, 38, 0.015) 0px,
+            rgba(23, 28, 38, 0.015) 1px,
+            transparent 1px,
+            transparent 4px
+        );
+    box-shadow: var(--shadow-card);
+}
+
+.storybook-profile-view[hidden] {
+    display: none !important;
+}
+
+/* Scattered Hand-Drawn Doodle Field (Layered Parallax Scene) */
+.doodle-field {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+
+.doodle-sprite {
+    position: absolute;
+    left: var(--dx, 10%);
+    top: var(--dy, 10%);
+    opacity: 0.88;
+    will-change: transform;
+}
+
+@keyframes dfDoodleFloat {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) rotate(var(--base-rot, 0deg));
+    }
+    50% {
+        transform: translate3d(0, var(--bob-y, -9px), 0) rotate(calc(var(--base-rot, 0deg) + var(--sway-deg, 4deg)));
+    }
+}
+
+/* Subtle 7fps stepped stop-motion "boil" on every 3rd doodle */
+@keyframes dfStopMotionBoil {
+    0%   { transform: scale(1) rotate(0deg); }
+    33%  { transform: scale(1.015, 0.985) rotate(0.9deg); }
+    66%  { transform: scale(0.988, 1.012) rotate(-0.8deg); }
+    100% { transform: scale(1) rotate(0deg); }
+}
+
+.doodle-float-inner {
+    animation: dfDoodleFloat var(--bob-dur, 6.5s) var(--ease-in-out) infinite;
+    animation-delay: var(--bob-delay, 0s);
+}
+
+.doodle-sprite.has-boil .df-doodle-svg {
+    animation: dfStopMotionBoil 0.44s steps(3, end) infinite;
+}
+
+/* Centered Journal / Recipe Card */
+.journal-card {
+    position: relative;
+    z-index: 2;
+    max-width: 850px;
+    margin: var(--sp-4) auto;
+    background-color: #FFFDF8;
+    border: 2.5px solid var(--ink);
+    border-radius: 10px 14px 11px 13px;
+    box-shadow:
+        0 18px 38px rgba(23, 28, 38, 0.12),
+        6px 7px 0px var(--ink);
+    transform: rotate(-0.45deg);
+    padding: var(--sp-6) var(--sp-5);
+}
+
+@media (min-width: 720px) {
+    .journal-card {
+        padding: var(--sp-8) var(--sp-10);
+    }
+}
+
+/* Stitched inner border */
+.journal-card::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border: 1.5px dashed #CFC6B2;
+    border-radius: 7px;
+    pointer-events: none;
+}
+
+/* Washi-tape corners */
+.washi-tape {
+    position: absolute;
+    width: 88px;
+    height: 24px;
+    background-color: rgba(247, 201, 72, 0.78);
+    border-left: 1.5px dashed rgba(23, 28, 38, 0.35);
+    border-right: 1.5px dashed rgba(23, 28, 38, 0.35);
+    box-shadow: 0 2px 4px rgba(23, 28, 38, 0.08);
+    pointer-events: none;
+    z-index: 3;
+}
+.washi-tape.wt-tl {
+    top: -9px;
+    left: 18px;
+    transform: rotate(-14deg);
+}
+.washi-tape.wt-tr {
+    top: -8px;
+    right: 22px;
+    background-color: rgba(213, 245, 227, 0.85);
+    transform: rotate(12deg);
+}
+
+/* Journal Top Bar & Embossed Stamp Header */
+.journal-topbar {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-3);
+    padding-bottom: var(--sp-4);
+    border-bottom: 2px solid var(--ink);
+}
+
+.embossed-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--hc-green);
+    background-color: #EBF9F0;
+    border: 1.5px solid var(--hc-green);
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    transform: rotate(-1.2deg);
+}
+
+.journal-nav-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.journal-edit-btn,
+.journal-back-btn {
+    min-height: 40px;
+    padding: 0 var(--sp-4);
+    border: var(--rule-firm);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 2px 2px 0 var(--ink);
+    transition:
+        transform var(--dur-fast) var(--ease-spring),
+        box-shadow var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-in-out);
+}
+.journal-edit-btn {
+    background-color: var(--hc-yellow);
+    color: var(--ink);
+}
+.journal-edit-btn:hover {
+    background-color: #FFE066;
+    transform: translate3d(-1.5px, -1.5px, 0);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+.journal-back-btn {
+    background-color: var(--sheet);
+    color: var(--ink);
+}
+.journal-back-btn:hover {
+    background-color: var(--wash);
+    transform: translate3d(-1.5px, -1.5px, 0);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+.journal-hero-header {
+    padding: var(--sp-6) 0 var(--sp-5);
+    text-align: center;
+    position: relative;
+}
+
+.journal-hand-title {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    line-height: 1.12;
+}
+
+.journal-subtitle {
+    font-size: var(--text-base);
+    color: var(--graphite);
+    margin-top: var(--sp-2);
+    max-width: 48ch;
+    margin-inline: auto;
+}
+
+/* Cards Grid Inside the Recipe Journal */
+.journal-sections-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-5);
+}
+
+@media (min-width: 680px) {
+    .journal-sections-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    .journal-subcard.span-full {
+        grid-column: 1 / -1;
+    }
+}
+
+.journal-subcard {
+    background-color: var(--sheet);
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 var(--ink);
+    padding: var(--sp-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+    position: relative;
+}
+
+.subcard-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: var(--sp-2);
+    border-bottom: 1.5px dashed var(--rule-color);
+}
+
+.subcard-head h3 {
+    font-family: var(--font-display);
+    font-size: 1.18rem;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.df-inline-doodle {
+    flex-shrink: 0;
+}
+
+/* Stamp & Sticker Chips inside Journal Sections */
+.journal-chip-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.storybook-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius-pill);
+    box-shadow: 2px 2px 0 var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--ink);
+    background-color: var(--paper);
+    transition: transform var(--dur-fast) var(--ease-spring);
+}
+.storybook-chip:hover {
+    transform: rotate(-3deg) translate3d(0, -2px, 0) scale(1.04);
+}
+.storybook-chip.chip-diet {
+    background-color: #D5F5E3;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.storybook-chip.chip-disease {
+    background-color: #FFE6CF;
+    color: var(--caution-ink);
+}
+.storybook-chip.chip-allergy {
+    background-color: #FFD8DF;
+    color: var(--danger-ink);
+}
+.storybook-chip.chip-goal {
+    background-color: #DCEEFF;
+}
+.storybook-chip.chip-like {
+    background-color: #EBF9F0;
+}
+.storybook-chip.chip-avoid {
+    background-color: #FFF4C7;
+}
+
+.empty-doodle-state {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-2) 0;
+    color: var(--graphite);
+    font-size: var(--text-sm);
+    font-style: italic;
+}
+
+/* Hand-Drawn Macro Donut & Self-Drawing Bars */
+.macro-targets-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-5);
+    align-items: center;
+}
+@media (min-width: 600px) {
+    .macro-targets-layout {
+        grid-template-columns: 170px 1fr;
+    }
+}
+
+.hand-donut-box {
+    position: relative;
+    width: 156px;
+    height: 156px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+.hand-donut-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+.hand-donut-kcal {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1;
+}
+.hand-donut-unit {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--graphite);
+    margin-top: 3px;
+}
+
+.macro-bars-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+.macro-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.macro-bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--ink);
+}
+.macro-bar-grams {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--graphite);
+}
+.hand-bar-svg {
+    width: 100%;
+    height: 16px;
+    display: block;
+    overflow: visible;
+}
+
+/* Gentle Meal Rhythm Timeline */
+.meal-timeline {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--sp-3);
+    padding-left: var(--sp-2);
+}
+@media (min-width: 640px) {
+    .meal-timeline {
+        grid-template-columns: repeat(4, 1fr);
+        padding-left: 0;
+    }
+}
+
+.meal-stop {
+    background-color: #FFFDF7;
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    padding: var(--sp-3);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    box-shadow: 2px 2px 0 var(--ink);
+}
+.meal-stop-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.meal-time-tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--hc-red);
+}
+.meal-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.98rem;
+    color: var(--ink);
+}
+.meal-note {
+    font-size: 0.78rem;
+    color: var(--graphite);
+    line-height: 1.45;
+}
+
+/* Reduced Motion Overrides for Storybook Scene */
+@media (prefers-reduced-motion: reduce) {
+    .doodle-float-inner,
+    .doodle-sprite.has-boil .df-doodle-svg {
+        animation: none !important;
+    }
+    .journal-card {
+        transform: none !important;
+    }
+}
+html.force-reduced-motion .doodle-float-inner,
+html.force-reduced-motion .doodle-sprite.has-boil .df-doodle-svg {
+    animation: none !important;
+}

@@ -1,0 +1,36 @@
+/* React Bits <FluxLines /> — Strictly Fixed Background Layer */
+.flux-lines-bg-root {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.flux-lines-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.flux-lines-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Keep all page UI strictly above the FluxLines background */
+.site-header {
+    z-index: 500;
+}
+
+.page-shell,
+.site-footer {
+    position: relative;
+    z-index: 1;
+}

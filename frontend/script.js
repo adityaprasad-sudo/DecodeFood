@@ -27,6 +27,18 @@ document.addEventListener('DOMContentLoaded', () => {
         { id: 'sulfites',  label: 'Sulfites' },
     ];
 
+    const DISEASE_OPTIONS = [
+        { id: 'diabetes',     label: 'Diabetes' },
+        { id: 'hypertension', label: 'Hypertension / High BP' },
+        { id: 'celiac',       label: 'Celiac Disease' },
+        { id: 'pcos',         label: 'PCOS / Insulin Resistance' },
+        { id: 'cholesterol',  label: 'High Cholesterol / Heart' },
+        { id: 'ckd',          label: 'Kidney-Friendly (CKD)' },
+        { id: 'ibs',          label: 'IBS / Low-FODMAP' },
+        { id: 'gerd',         label: 'GERD / Acid Reflux' },
+        { id: 'gout',         label: 'Gout (Low-Purine)' },
+    ];
+
     const DIET_OPTIONS = [
         { id: 'vegetarian',        label: 'Vegetarian' },
         { id: 'vegan',             label: 'Vegan' },
@@ -110,11 +122,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Dietary Profile Store (localStorage) ---
     const emptyProfile = () => ({
+        name: '',
         allergies: [],
+        diseases: [],
         diets: [],
         avoid_ingredients: [],
         goals: [],
+        likes: [],
     });
+
+    const sanitizeShortText = (val, maxLen = 60) =>
+        String(val ?? '').replace(/<[^>]*>/g, '').trim().slice(0, maxLen);
 
     const sanitizeStringArray = (arr, maxItems = 40, maxLen = 80) => {
         if (!Array.isArray(arr)) return [];
@@ -127,16 +145,27 @@ document.addEventListener('DOMContentLoaded', () => {
         return out;
     };
 
+    const hasStoredProfileRecord = () => {
+        try {
+            return localStorage.getItem(PROFILE_STORAGE_KEY) !== null;
+        } catch {
+            return false;
+        }
+    };
+
     const loadProfile = () => {
         try {
             const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
             if (!raw) return emptyProfile();
             const parsed = JSON.parse(raw);
             return {
+                name: sanitizeShortText(parsed.name, 60),
                 allergies: sanitizeStringArray(parsed.allergies, 25, 60),
+                diseases: sanitizeStringArray(parsed.diseases, 20, 60),
                 diets: sanitizeStringArray(parsed.diets, 20, 60),
                 avoid_ingredients: sanitizeStringArray(parsed.avoid_ingredients, 50, 80),
                 goals: sanitizeStringArray(parsed.goals, 20, 60),
+                likes: sanitizeStringArray(parsed.likes, 30, 60),
             };
         } catch {
             return emptyProfile();
@@ -145,17 +174,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const countProfileRules = (p) => (
         (p.allergies?.length || 0) +
+        (p.diseases?.length || 0) +
         (p.diets?.length || 0) +
         (p.avoid_ingredients?.length || 0) +
         (p.goals?.length || 0)
     );
+
+    const optionLabelById = (options, id) => {
+        const hit = options.find(o => o.id === id);
+        return hit ? hit.label : id;
+    };
 
     let lastInspectedProduct = null;
 
     const updateProfileIndicators = (profile = loadProfile(), animateBadge = false) => {
         const navCount = document.getElementById('navPrefCount');
         const heroSummary = document.getElementById('heroPrefSummary');
+        const viewNavBtn = document.getElementById('viewSavedProfileNavBtn');
+        const viewRailBtn = document.getElementById('viewSavedProfileRailBtn');
+        const railTagsList = document.getElementById('railProfileTagsList');
         const total = countProfileRules(profile);
+        const savedExists = hasStoredProfileRecord();
 
         if (navCount) {
             const prevText = navCount.textContent;
@@ -169,24 +208,64 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (heroSummary) {
             if (total === 0) {
-                heroSummary.textContent = 'No restrictions set — general scoring';
+                heroSummary.textContent = profile.name
+                    ? `${profile.name} · Flexible baseline (no restrictions)`
+                    : 'No restrictions set — general scoring';
             } else {
                 const segments = [];
                 if (profile.allergies.length) segments.push(`${profile.allergies.length} allerg${profile.allergies.length === 1 ? 'y' : 'ies'}`);
+                if (profile.diseases.length) segments.push(`${profile.diseases.length} condition${profile.diseases.length === 1 ? '' : 's'}`);
                 if (profile.diets.length) segments.push(`${profile.diets.length} diet${profile.diets.length === 1 ? '' : 's'}`);
                 if (profile.avoid_ingredients.length) segments.push(`${profile.avoid_ingredients.length} avoided`);
                 if (profile.goals.length) segments.push(`${profile.goals.length} goal${profile.goals.length === 1 ? '' : 's'}`);
                 heroSummary.textContent = segments.join(' · ');
             }
         }
+
+        // Persistent post-save Diet Profile buttons (header pill + full-summary rail card)
+        if (viewNavBtn) {
+            viewNavBtn.hidden = !savedExists;
+            const span = viewNavBtn.querySelector('span');
+            if (span) {
+                span.textContent = profile.name ? `★ ${profile.name}’s Diet` : '★ Diet Journal';
+            }
+        }
+        if (viewRailBtn) {
+            viewRailBtn.hidden = !savedExists;
+        }
+        if (railTagsList && savedExists) {
+            const pillHTML = [];
+            (profile.allergies || []).forEach(id => {
+                pillHTML.push(`<span class="rail-mini-tag t-allergy">Allergy: ${escapeHTML(optionLabelById(ALLERGY_OPTIONS, id))}</span>`);
+            });
+            (profile.diseases || []).forEach(id => {
+                pillHTML.push(`<span class="rail-mini-tag t-disease">${escapeHTML(optionLabelById(DISEASE_OPTIONS, id))}</span>`);
+            });
+            (profile.diets || []).forEach(id => {
+                pillHTML.push(`<span class="rail-mini-tag t-diet">${escapeHTML(optionLabelById(DIET_OPTIONS, id))}</span>`);
+            });
+            (profile.goals || []).forEach(id => {
+                pillHTML.push(`<span class="rail-mini-tag t-goal">${escapeHTML(optionLabelById(GOAL_OPTIONS, id))}</span>`);
+            });
+            (profile.avoid_ingredients || []).forEach(term => {
+                pillHTML.push(`<span class="rail-mini-tag t-avoid">Avoid: ${escapeHTML(term)}</span>`);
+            });
+            if (pillHTML.length === 0) {
+                pillHTML.push(`<span class="rail-mini-tag t-goal">Flexible Baseline · Click to view nourishment plan</span>`);
+            }
+            railTagsList.innerHTML = pillHTML.join('');
+        }
     };
 
     const saveProfileToStorage = (profile) => {
         const clean = {
+            name: sanitizeShortText(profile.name, 60),
             allergies: sanitizeStringArray(profile.allergies, 25, 60),
+            diseases: sanitizeStringArray(profile.diseases, 20, 60),
             diets: sanitizeStringArray(profile.diets, 20, 60),
             avoid_ingredients: sanitizeStringArray(profile.avoid_ingredients, 50, 80),
             goals: sanitizeStringArray(profile.goals, 20, 60),
+            likes: sanitizeStringArray(profile.likes, 30, 60),
         };
         localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(clean));
         updateProfileIndicators(clean, true);
@@ -201,6 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
         lastFocusedBeforeModal = document.activeElement;
         overlayEl.classList.add('open');
         overlayEl.setAttribute('aria-hidden', 'false');
+        window.DecodeMotion?.animateModalBackdropDepth?.(true);
         const sheet = overlayEl.querySelector('.modal-sheet');
         if (sheet) sheet.scrollTop = 0;
         const target = overlayEl.querySelector(focusSelector) || overlayEl.querySelector('button');
@@ -211,25 +291,35 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!overlayEl || !overlayEl.classList.contains('open')) return;
         overlayEl.classList.remove('open');
         overlayEl.setAttribute('aria-hidden', 'true');
+        if (!document.querySelector('.modal-overlay.open')) {
+            window.DecodeMotion?.animateModalBackdropDepth?.(false);
+        }
         if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
             lastFocusedBeforeModal.focus();
         }
     };
 
-    // --- Dietary Profile Modal Wiring ---
-    const prefsModal       = document.getElementById('prefsModal');
-    const openPrefsNavBtn  = document.getElementById('openPrefsNavBtn');
-    const openPrefsHeroBtn = document.getElementById('openPrefsHeroBtn');
-    const closePrefsBtn    = document.getElementById('closePrefsBtn');
-    const allergyChipsEl   = document.getElementById('allergyChips');
-    const dietChipsEl      = document.getElementById('dietChips');
-    const goalChipsEl      = document.getElementById('goalChips');
-    const avoidInputEl     = document.getElementById('avoidIngredientsInput');
-    const prefsStatusEl    = document.getElementById('prefsStatusMsg');
-    const savePrefsBtn     = document.getElementById('savePrefsBtn');
-    const exportPrefsBtn   = document.getElementById('exportPrefsBtn');
-    const importPrefsInput = document.getElementById('importPrefsInput');
-    const clearPrefsBtn    = document.getElementById('clearPrefsBtn');
+    // --- Dietary Profile Modal & Storybook Journal Wiring ---
+    const prefsModal             = document.getElementById('prefsModal');
+    const openPrefsNavBtn        = document.getElementById('openPrefsNavBtn');
+    const openPrefsHeroBtn       = document.getElementById('openPrefsHeroBtn');
+    const viewSavedProfileNavBtn = document.getElementById('viewSavedProfileNavBtn');
+    const viewSavedProfileRailBtn = document.getElementById('viewSavedProfileRailBtn');
+    const workbenchGridEl        = document.querySelector('.workbench-grid');
+    const storybookProfileViewEl = document.getElementById('storybookProfileView');
+    const closePrefsBtn          = document.getElementById('closePrefsBtn');
+    const profileNameInputEl     = document.getElementById('profileNameInput');
+    const allergyChipsEl         = document.getElementById('allergyChips');
+    const diseaseChipsEl         = document.getElementById('diseaseChips');
+    const dietChipsEl            = document.getElementById('dietChips');
+    const goalChipsEl            = document.getElementById('goalChips');
+    const avoidInputEl           = document.getElementById('avoidIngredientsInput');
+    const likedFoodsInputEl      = document.getElementById('likedFoodsInput');
+    const prefsStatusEl          = document.getElementById('prefsStatusMsg');
+    const savePrefsBtn           = document.getElementById('savePrefsBtn');
+    const exportPrefsBtn         = document.getElementById('exportPrefsBtn');
+    const importPrefsInput       = document.getElementById('importPrefsInput');
+    const clearPrefsBtn          = document.getElementById('clearPrefsBtn');
 
     let draftProfile = loadProfile();
     let feedbackHideTimer = null;
@@ -280,26 +370,75 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const populatePrefsSheet = (profile) => {
         draftProfile = {
-            allergies: [...profile.allergies],
-            diets: [...profile.diets],
-            avoid_ingredients: [...profile.avoid_ingredients],
-            goals: [...profile.goals],
+            name: profile.name || '',
+            allergies: [...(profile.allergies || [])],
+            diseases: [...(profile.diseases || [])],
+            diets: [...(profile.diets || [])],
+            avoid_ingredients: [...(profile.avoid_ingredients || [])],
+            goals: [...(profile.goals || [])],
+            likes: [...(profile.likes || [])],
         };
+        if (profileNameInputEl) profileNameInputEl.value = draftProfile.name;
         renderToggleChips(allergyChipsEl, ALLERGY_OPTIONS, draftProfile.allergies, 'allergy-variant');
+        renderToggleChips(diseaseChipsEl, DISEASE_OPTIONS, draftProfile.diseases, 'disease-variant');
         renderToggleChips(dietChipsEl, DIET_OPTIONS, draftProfile.diets);
         renderToggleChips(goalChipsEl, GOAL_OPTIONS, draftProfile.goals);
         if (avoidInputEl) {
             avoidInputEl.value = draftProfile.avoid_ingredients.join(', ');
         }
+        if (likedFoodsInputEl) {
+            likedFoodsInputEl.value = draftProfile.likes.join(', ');
+        }
         setPrefsFeedback('');
     };
 
-    const collectAvoidList = () => {
-        if (!avoidInputEl) return [];
-        return avoidInputEl.value
+    const collectCommaList = (inputEl) => {
+        if (!inputEl) return [];
+        return inputEl.value
             .split(',')
             .map(s => s.trim())
             .filter(s => s.length >= 2);
+    };
+
+    const syncDraftFromTextInputs = () => {
+        draftProfile.name = profileNameInputEl ? profileNameInputEl.value.trim() : '';
+        draftProfile.avoid_ingredients = collectCommaList(avoidInputEl);
+        draftProfile.likes = collectCommaList(likedFoodsInputEl);
+    };
+
+    const closeStorybookProfile = (instant = false) => {
+        if (!storybookProfileViewEl || storybookProfileViewEl.hidden) return;
+        if (instant || !window.DecodeMotion?.morphBetweenViews) {
+            storybookProfileViewEl.hidden = true;
+            if (workbenchGridEl) workbenchGridEl.hidden = false;
+            return;
+        }
+        window.DecodeMotion.morphBetweenViews(storybookProfileViewEl, workbenchGridEl);
+    };
+
+    const openStorybookProfile = (celebrate = false) => {
+        if (!storybookProfileViewEl || !window.DecodeDietJournal) return;
+        const currentProfile = loadProfile();
+        const mountJournal = () => {
+            window.DecodeDietJournal.render(storybookProfileViewEl, currentProfile, {
+                celebrate,
+                onEdit: handleOpenPrefs,
+                onBack: () => closeStorybookProfile(false),
+            });
+        };
+
+        if (!storybookProfileViewEl.hidden) {
+            mountJournal();
+            return;
+        }
+
+        if (window.DecodeMotion?.morphBetweenViews) {
+            window.DecodeMotion.morphBetweenViews(workbenchGridEl, storybookProfileViewEl, mountJournal);
+        } else {
+            if (workbenchGridEl) workbenchGridEl.hidden = true;
+            storybookProfileViewEl.hidden = false;
+            mountJournal();
+        }
     };
 
     const handleOpenPrefs = () => {
@@ -309,26 +448,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
     openPrefsNavBtn?.addEventListener('click', handleOpenPrefs);
     openPrefsHeroBtn?.addEventListener('click', handleOpenPrefs);
+    viewSavedProfileNavBtn?.addEventListener('click', () => openStorybookProfile(false));
+    viewSavedProfileRailBtn?.addEventListener('click', () => openStorybookProfile(false));
+
+    // Clicking "Inspector" or the DecodeFood brand mark while in the Diet Journal smoothly returns to the workbench
+    document.querySelectorAll('a[href="index.html"]').forEach(link => {
+        link.addEventListener('click', (e) => {
+            if (storybookProfileViewEl && !storybookProfileViewEl.hidden) {
+                e.preventDefault();
+                closeStorybookProfile(false);
+            }
+        });
+    });
+
     closePrefsBtn?.addEventListener('click', () => closeOverlayModal(prefsModal));
     prefsModal?.addEventListener('click', (e) => {
         if (e.target === prefsModal) closeOverlayModal(prefsModal);
     });
 
     savePrefsBtn?.addEventListener('click', async () => {
-        draftProfile.avoid_ingredients = collectAvoidList();
+        syncDraftFromTextInputs();
         saveProfileToStorage(draftProfile);
         setPrefsFeedback('Saved to browser storage.');
         setTimeout(() => {
             closeOverlayModal(prefsModal);
-            // If a product is currently displayed on the dossier stage, re-score it immediately for the updated profile
+            openStorybookProfile(true);
+            // If a product was already inspected on the dossier stage, re-score it silently in the background
             if (lastInspectedProduct) {
-                analyzeProductRecord(lastInspectedProduct).catch(console.error);
+                analyzeProductRecord(lastInspectedProduct, { stayInJournal: true }).catch(console.error);
             }
-        }, 300);
+        }, 260);
     });
 
     exportPrefsBtn?.addEventListener('click', () => {
-        draftProfile.avoid_ingredients = collectAvoidList();
+        syncDraftFromTextInputs();
         const saved = saveProfileToStorage(draftProfile);
         const blobData = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blobData);
@@ -351,6 +504,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!parsed || typeof parsed !== 'object') throw new Error('Malformed JSON profile.');
             const imported = saveProfileToStorage(parsed);
             populatePrefsSheet(imported);
+            if (storybookProfileViewEl && !storybookProfileViewEl.hidden) {
+                openStorybookProfile(false);
+            }
             setPrefsFeedback('Imported and saved dietary profile.');
         } catch (err) {
             setPrefsFeedback(err.message || 'Could not parse JSON file.', true);
@@ -364,6 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const empty = emptyProfile();
         updateProfileIndicators(empty);
         populatePrefsSheet(empty);
+        closeStorybookProfile(false);
         setPrefsFeedback('Cleared all dietary rules.');
     });
 
@@ -1096,9 +1253,12 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // --- Backend Analysis & Lookup Calls ---
-    const analyzeProductRecord = async (product) => {
+    const analyzeProductRecord = async (product, opts = {}) => {
         lastInspectedProduct = product;
-        renderStageLoading(['Reading ingredients', 'Checking dietary rules', 'Scoring for your diet']);
+        if (!opts.stayInJournal) {
+            closeStorybookProfile(true);
+            renderStageLoading(['Reading ingredients', 'Checking dietary rules', 'Scoring for your diet']);
+        }
 
         const aiRes = await fetch(BACKEND_TEXT_API, {
             method: 'POST',
@@ -1120,6 +1280,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const handleBarcodeLookupAndAnalyze = async (rawBarcode) => {
+        closeStorybookProfile(true);
         const cleanBarcode = String(rawBarcode || '').trim();
         if (!/^\d{6,18}$/.test(cleanBarcode)) {
             renderStageError(

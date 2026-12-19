@@ -149,6 +149,7 @@ def sanitize_profile(profile: Optional[UserProfile]) -> UserProfile:
         return UserProfile()
     return UserProfile(
         allergies=[sanitize_text(x, 60) for x in profile.allergies if sanitize_text(x, 60)][:25],
+        diseases=[sanitize_text(x, 60) for x in profile.diseases if sanitize_text(x, 60)][:25],
         diets=[sanitize_text(x, 60) for x in profile.diets if sanitize_text(x, 60)][:20],
         avoid_ingredients=[sanitize_text(x, 80) for x in profile.avoid_ingredients if sanitize_text(x, 80)][:50],
         goals=[sanitize_text(x, 60) for x in profile.goals if sanitize_text(x, 60)][:20],
@@ -282,7 +283,7 @@ def _merge_hybrid_analysis(
             term = sanitize_text(str(raw_c.get("matched_term") or raw_c.get("rule") or ""), 80)
             msg = sanitize_text(str(raw_c.get("message") or ""), 240)
             cat = str(raw_c.get("category") or "avoid").lower()
-            if cat not in ("allergy", "diet", "avoid"):
+            if cat not in ("allergy", "disease", "diet", "avoid"):
                 cat = "avoid"
             sev = "trace" if str(raw_c.get("severity") or "").lower() == "trace" else "hard"
             if msg and term.lower() not in seen_terms:
@@ -336,7 +337,9 @@ def _merge_hybrid_analysis(
     clean_verdict = sanitize_text(llm_data.verdict, 800)
     clean_why = sanitize_text(llm_data.why_for_you, 800)
     if not clean_why:
-        has_prefs = bool(profile.allergies or profile.diets or profile.avoid_ingredients or profile.goals)
+        has_prefs = bool(
+            profile.allergies or profile.diseases or profile.diets or profile.avoid_ingredients or profile.goals
+        )
         if det_conflicts:
             clean_why = cap_reason or "Flagged direct conflicts with your saved dietary profile."
         elif has_prefs:
@@ -382,6 +385,7 @@ def _merge_hybrid_analysis(
 def _build_profile_prompt_block(profile: UserProfile, nutrition: Optional[Dict[str, Any]] = None) -> str:
     profile_dict = {
         "allergies": profile.allergies,
+        "diseases_or_health_conditions": profile.diseases,
         "diets": profile.diets,
         "avoid_ingredients": profile.avoid_ingredients,
         "goals": profile.goals,

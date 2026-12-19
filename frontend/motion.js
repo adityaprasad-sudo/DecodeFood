@@ -132,8 +132,8 @@
 
         if (!finePointerMQ.matches) return;
 
-        // Magnetic cursor attraction on primary buttons, sample chips, and My Diet trigger
-        const magneticSelectors = '.btn-primary, .btn-secondary, .sample-chip, .diet-trigger-btn, .hc-pill-flag';
+        // Magnetic cursor attraction on primary buttons, sample chips, Diet Journal pill, and My Diet trigger
+        const magneticSelectors = '.btn-primary, .btn-secondary, .sample-chip, .diet-trigger-btn, .hc-pill-flag, .view-profile-pill-btn, .journal-edit-btn, .journal-back-btn';
         root.querySelectorAll(magneticSelectors).forEach((btn) => {
             if (btn.dataset.gsapMagnetic === 'true') return;
             btn.dataset.gsapMagnetic = 'true';
@@ -300,7 +300,75 @@
         header.addEventListener('focusin', () => header.classList.remove('nav-hidden'));
     };
 
-    // 6. View Transitions Wrapper
+    // 6. View Transitions Wrapper + Apple-Fluid Modal Depth & View Morphs
+    const animateModalBackdropDepth = (isOpen) => {
+        if (prefersReducedMotion() || !hasGsap()) return;
+        const shell = document.querySelector('.page-shell');
+        if (!shell) return;
+        if (isOpen) {
+            window.gsap.to(shell, {
+                scale: 0.986,
+                opacity: 0.92,
+                duration: 0.42,
+                ease: 'expo.out',
+                transformOrigin: 'center top',
+                overwrite: 'auto',
+            });
+        } else {
+            window.gsap.to(shell, {
+                scale: 1,
+                opacity: 1,
+                duration: 0.42,
+                ease: 'expo.out',
+                overwrite: 'auto',
+                onComplete: () => {
+                    window.gsap.set(shell, { clearProps: 'transform,opacity,transformOrigin' });
+                },
+            });
+        }
+    };
+
+    const morphBetweenViews = (hideEl, showEl, onBeforeShow = null) => {
+        if (!showEl) return;
+        if (prefersReducedMotion() || !hasGsap()) {
+            if (hideEl) hideEl.hidden = true;
+            showEl.hidden = false;
+            if (typeof onBeforeShow === 'function') onBeforeShow();
+            window.scrollTo({ top: 0, behavior: 'auto' });
+            return;
+        }
+
+        const gsap = window.gsap;
+        const revealNext = () => {
+            if (hideEl) {
+                hideEl.hidden = true;
+                gsap.set(hideEl, { clearProps: 'transform,opacity' });
+            }
+            showEl.hidden = false;
+            if (typeof onBeforeShow === 'function') onBeforeShow();
+            initGsapMagnetics(showEl);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            gsap.fromTo(
+                showEl,
+                { opacity: 0, y: 16, scale: 0.99 },
+                { opacity: 1, y: 0, scale: 1, duration: 0.56, ease: 'expo.out', clearProps: 'transform,opacity' }
+            );
+        };
+
+        if (hideEl && !hideEl.hidden) {
+            gsap.to(hideEl, {
+                opacity: 0,
+                y: -10,
+                scale: 0.99,
+                duration: 0.22,
+                ease: 'power2.inOut',
+                onComplete: revealNext,
+            });
+        } else {
+            revealNext();
+        }
+    };
+
     const transitionStage = (containerEl, domMutateFn) => {
         if (prefersReducedMotion() || document.hidden) {
             domMutateFn();
@@ -450,16 +518,30 @@
                 }
 
                 if (numSpan) {
-                    const proxy = { v: 0 };
-                    gsap.to(proxy, {
-                        v: targetAmt,
-                        duration: 0.8,
-                        delay: delay + 0.06,
-                        ease: 'power3.out',
-                        onUpdate: () => {
-                            numSpan.textContent = proxy.v.toFixed(decimals);
-                        },
-                    });
+                    if (window.DecodeCountUp) {
+                        window.DecodeCountUp.mount(numSpan, {
+                            from: 0,
+                            to: targetAmt,
+                            decimals,
+                            mode: 'roll',
+                            easing: 'spring',
+                            duration: 0.85,
+                            delay: delay + 0.06,
+                            replayOnHover: true,
+                            hoverTarget: card,
+                        });
+                    } else {
+                        const proxy = { v: 0 };
+                        gsap.to(proxy, {
+                            v: targetAmt,
+                            duration: 0.8,
+                            delay: delay + 0.06,
+                            ease: 'power3.out',
+                            onUpdate: () => {
+                                numSpan.textContent = proxy.v.toFixed(decimals);
+                            },
+                        });
+                    }
                 }
 
                 // Interactive GSAP hover & tap emphasis on each gauge card!
@@ -494,7 +576,8 @@
 
     const animateScoreMonolith = (numeralEl, barFillEl, targetScore, ringEl = null, burstEl = null, rootEl = document) => {
         if (activeScoreTween) {
-            if (typeof activeScoreTween.kill === 'function') activeScoreTween.kill();
+            if (typeof activeScoreTween.stop === 'function') activeScoreTween.stop();
+            else if (typeof activeScoreTween.kill === 'function') activeScoreTween.kill();
             else cancelAnimationFrame(activeScoreTween);
             activeScoreTween = null;
         }
@@ -538,43 +621,81 @@
                 spawnScoreSparkles(burstEl);
             }
 
-            numeralEl.textContent = '0';
             barFillEl.style.transform = 'scaleX(0.02)';
             if (ringEl) ringEl.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
 
-            const proxy = { val: 0 };
-            activeScoreTween = gsap.to(proxy, {
-                val: cleanTarget,
-                duration: 0.82,
-                ease: 'power3.out',
-                onUpdate: () => {
-                    const cur = Math.round(proxy.val);
-                    const ratio = proxy.val / Math.max(1, cleanTarget);
-                    const liveScale = Math.max(0.02, targetScale * ratio);
-                    const liveOffset = RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE - targetDashOffset) * ratio;
-                    const liveColor = interpolateScoreColor(cur);
+            if (window.DecodeCountUp) {
+                const hoverBox = numeralEl.closest('.score-monolith') || numeralEl;
+                activeScoreTween = window.DecodeCountUp.mount(numeralEl, {
+                    from: 0,
+                    to: cleanTarget,
+                    mode: 'roll',
+                    easing: 'spring',
+                    duration: 0.95,
+                    replayOnHover: true,
+                    hoverTarget: hoverBox,
+                    onUpdateProgress: (_p, liveVal) => {
+                        const clampedVal = Math.max(0, Math.min(100, liveVal));
+                        const cur = Math.round(clampedVal);
+                        const ratio = cleanTarget > 0 ? Math.min(1, Math.max(0, clampedVal / cleanTarget)) : 0;
+                        const liveScale = Math.max(0.02, targetScale * ratio);
+                        const liveOffset = RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE - targetDashOffset) * ratio;
+                        const liveColor = interpolateScoreColor(cur);
 
-                    numeralEl.textContent = String(cur);
-                    numeralEl.style.color = liveColor;
-                    barFillEl.style.transform = `scaleX(${liveScale.toFixed(4)})`;
-                    barFillEl.style.backgroundColor = liveColor;
-                    if (ringEl) {
-                        ringEl.style.strokeDashoffset = liveOffset.toFixed(2);
-                        ringEl.style.stroke = liveColor;
-                    }
-                },
-                onComplete: () => {
-                    activeScoreTween = null;
-                    numeralEl.textContent = String(cleanTarget);
-                    numeralEl.style.removeProperty('color');
-                    barFillEl.style.transform = `scaleX(${targetScale})`;
-                    barFillEl.style.removeProperty('background-color');
-                    if (ringEl) {
-                        ringEl.style.strokeDashoffset = targetDashOffset.toFixed(2);
-                        ringEl.style.removeProperty('stroke');
-                    }
-                },
-            });
+                        numeralEl.style.color = liveColor;
+                        barFillEl.style.transform = `scaleX(${liveScale.toFixed(4)})`;
+                        barFillEl.style.backgroundColor = liveColor;
+                        if (ringEl) {
+                            ringEl.style.strokeDashoffset = liveOffset.toFixed(2);
+                            ringEl.style.stroke = liveColor;
+                        }
+                    },
+                    onEnd: () => {
+                        numeralEl.style.removeProperty('color');
+                        barFillEl.style.transform = `scaleX(${targetScale})`;
+                        barFillEl.style.removeProperty('background-color');
+                        if (ringEl) {
+                            ringEl.style.strokeDashoffset = targetDashOffset.toFixed(2);
+                            ringEl.style.removeProperty('stroke');
+                        }
+                    },
+                });
+            } else {
+                numeralEl.textContent = '0';
+                const proxy = { val: 0 };
+                activeScoreTween = gsap.to(proxy, {
+                    val: cleanTarget,
+                    duration: 0.82,
+                    ease: 'power3.out',
+                    onUpdate: () => {
+                        const cur = Math.round(proxy.val);
+                        const ratio = proxy.val / Math.max(1, cleanTarget);
+                        const liveScale = Math.max(0.02, targetScale * ratio);
+                        const liveOffset = RING_CIRCUMFERENCE - (RING_CIRCUMFERENCE - targetDashOffset) * ratio;
+                        const liveColor = interpolateScoreColor(cur);
+
+                        numeralEl.textContent = String(cur);
+                        numeralEl.style.color = liveColor;
+                        barFillEl.style.transform = `scaleX(${liveScale.toFixed(4)})`;
+                        barFillEl.style.backgroundColor = liveColor;
+                        if (ringEl) {
+                            ringEl.style.strokeDashoffset = liveOffset.toFixed(2);
+                            ringEl.style.stroke = liveColor;
+                        }
+                    },
+                    onComplete: () => {
+                        activeScoreTween = null;
+                        numeralEl.textContent = String(cleanTarget);
+                        numeralEl.style.removeProperty('color');
+                        barFillEl.style.transform = `scaleX(${targetScale})`;
+                        barFillEl.style.removeProperty('background-color');
+                        if (ringEl) {
+                            ringEl.style.strokeDashoffset = targetDashOffset.toFixed(2);
+                            ringEl.style.removeProperty('stroke');
+                        }
+                    },
+                });
+            }
 
             animateQuantityGauges(rootEl);
             initGsapMagnetics(rootEl);
@@ -659,6 +780,8 @@
         initInteractiveTilt,
         observeScrollReveals,
         transitionStage,
+        animateModalBackdropDepth,
+        morphBetweenViews,
         startStatusRotator,
         stopStatusRotator,
         animateScoreMonolith,

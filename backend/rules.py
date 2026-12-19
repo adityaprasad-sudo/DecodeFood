@@ -21,11 +21,12 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 from pydantic import BaseModel, Field
 
 ConflictSeverity = Literal["hard", "trace"]
-ConflictCategory = Literal["allergy", "diet", "avoid"]
+ConflictCategory = Literal["allergy", "disease", "diet", "avoid"]
 
 
 class UserProfile(BaseModel):
     allergies: List[str] = Field(default_factory=list, max_length=25)
+    diseases: List[str] = Field(default_factory=list, max_length=25)
     diets: List[str] = Field(default_factory=list, max_length=20)
     avoid_ingredients: List[str] = Field(default_factory=list, max_length=50)
     goals: List[str] = Field(default_factory=list, max_length=20)
@@ -222,6 +223,74 @@ DIET_RULES: Dict[str, Tuple[str, List[str]]] = {
     ),
 }
 
+DISEASE_RULES: Dict[str, Tuple[str, List[str]]] = {
+    "diabetes": (
+        "Diabetes",
+        [
+            r"\bsugar\b", r"\bsucrose\b", r"\bhigh\s+fructose\s+corn\s+syrup\b",
+            r"\bcorn\s+syrup\b", r"\bliquid\s+glucose\b", r"\bmaltodextrin\b",
+            r"\bdextrose\b", r"\binvert\s+sugar\b", r"\bjaggery\b", r"\bmaltose\b",
+        ],
+    ),
+    "hypertension": (
+        "Hypertension (High BP)",
+        [
+            r"\bmonosodium\s+glutamate\b", r"\bmsg\b", r"\bins\s*621\b",
+            r"\bsodium\s+nitrite\b", r"\bsodium\s+nitrate\b", r"\bsodium\s+benzoate\b",
+            r"\bbrine\b", r"\bsoy\s+sauce\b",
+        ],
+    ),
+    "celiac": (
+        "Celiac Disease",
+        ALLERGEN_PATTERNS["gluten"][1],
+    ),
+    "pcos": (
+        "PCOS / Insulin Resistance",
+        [
+            r"\bhigh\s+fructose\s+corn\s+syrup\b", r"\bcorn\s+syrup\b",
+            r"\bmaltodextrin\b", r"\bliquid\s+glucose\b", r"\bhydrogenated\b",
+            r"\brefined\s+wheat\b", r"\bmaida\b",
+        ],
+    ),
+    "cholesterol": (
+        "High Cholesterol / Heart",
+        [
+            r"\bhydrogenated\b", r"\bpartially\s+hydrogenated\b", r"\btrans\s+fat\b",
+            r"\binteresterified\b", r"\bpalm\s+oil\b", r"\bpalmolein\b",
+            r"\bshortening\b", r"\blard\b", r"\btallow\b", r"\bvanaspati\b",
+        ],
+    ),
+    "ckd": (
+        "Kidney-Friendly (CKD)",
+        [
+            r"\bphosphoric\s+acid\b", r"\bsodium\s+phosphate\b", r"\bpotassium\s+chloride\b",
+            r"\bpotassium\s+sorbate\b", r"\bcalcium\s+phosphate\b", r"\bmonosodium\s+glutamate\b",
+        ],
+    ),
+    "ibs": (
+        "IBS / Low-FODMAP",
+        [
+            r"\binulin\b", r"\bchicory\b", r"\bsorbitol\b", r"\bmannitol\b",
+            r"\bxylitol\b", r"\bmaltitol\b", r"\bisomalt\b", r"\bonion\s+powder\b",
+            r"\bgarlic\s+powder\b", r"\bonions?\b", r"\bgarlic\b", r"\bhigh\s+fructose\s+corn\s+syrup\b",
+        ],
+    ),
+    "gerd": (
+        "GERD / Acid Reflux",
+        [
+            r"\bcitric\s+acid\b", r"\bmalic\s+acid\b", r"\bphosphoric\s+acid\b",
+            r"\bcaffeine\b", r"\bchilli\b", r"\bcayenne\b", r"\bpeppermint\b",
+        ],
+    ),
+    "gout": (
+        "Gout (Low-Purine)",
+        [
+            r"\byeast\s+extract\b", r"\banchov(?:y|ies)\b", r"\bsardines?\b",
+            r"\bhigh\s+fructose\s+corn\s+syrup\b", r"\bliver\b", r"\borgan\s+meat\b",
+        ],
+    ),
+}
+
 TRACE_SECTION_RE = re.compile(
     r"(?:may\s+contain(?:\s+traces\s+of)?|traces\s+of|produced\s+in\s+a\s+facility[^.;\n]*|"
     r"manufactured\s+(?:on|in)\s+(?:shared\s+)?equipment[^.;\n]*|processed\s+in\s+a\s+plant[^.;\n]*)"
@@ -258,7 +327,7 @@ def _prepare_text_for_key(key: str, text: str) -> str:
     cleaned = text
     if key in ("milk", "vegan"):
         cleaned = PLANT_MILK_EXCEPTIONS_RE.sub(" ", cleaned)
-    if key in ("gluten", "gluten_free"):
+    if key in ("gluten", "gluten_free", "celiac"):
         cleaned = GLUTEN_FREE_EXCEPTION_RE.sub(" ", cleaned)
     return cleaned
 
@@ -372,6 +441,80 @@ def evaluate_profile_rules(
                     )
                 )
 
+    # 2.5 Health Conditions / Diseases
+    for raw_cond in profile.diseases:
+        ckey = raw_cond.strip().lower().replace("-", "_").replace(" ", "_")
+        if ckey in DISEASE_RULES:
+            clabel, cpatterns = DISEASE_RULES[ckey]
+        else:
+            clabel = raw_cond.strip().title()
+            cpatterns = []
+        if not clabel:
+            continue
+
+        prepped_main = _prepare_text_for_key(ckey, main_text)
+        hit_cond = _find_first_match(cpatterns, prepped_main) if cpatterns else None
+        if hit_cond:
+            conflicts.append(
+                ConflictItem(
+                    category="disease",
+                    rule=clabel,
+                    matched_term=hit_cond,
+                    severity="hard",
+                    message=f"Caution for {clabel}: contains '{hit_cond}'.",
+                )
+            )
+            if ckey == "celiac":
+                prepped_trace = _prepare_text_for_key(ckey, trace_text)
+                hit_trace_c = _find_first_match(cpatterns, prepped_trace)
+                if hit_trace_c:
+                    conflicts.append(
+                        ConflictItem(
+                            category="disease",
+                            rule=clabel,
+                            matched_term=hit_trace_c,
+                            severity="trace",
+                            message=f"Celiac cross-contamination warning: possible traces of '{hit_trace_c}'.",
+                        )
+                    )
+        elif nutrition:
+            if ckey in ("diabetes", "pcos"):
+                sugars = nutrition.get("sugars_100g")
+                if isinstance(sugars, (int, float)) and sugars > 8.0:
+                    conflicts.append(
+                        ConflictItem(
+                            category="disease",
+                            rule=clabel,
+                            matched_term=f"{sugars}g sugars/100g",
+                            severity="hard",
+                            message=f"High sugar ({sugars}g/100g) conflicts with {clabel} management.",
+                        )
+                    )
+            elif ckey in ("hypertension", "ckd"):
+                salt = nutrition.get("salt_100g")
+                if isinstance(salt, (int, float)) and salt > 1.2:
+                    conflicts.append(
+                        ConflictItem(
+                            category="disease",
+                            rule=clabel,
+                            matched_term=f"{salt}g salt/100g",
+                            severity="hard",
+                            message=f"Elevated salt ({salt}g/100g) conflicts with {clabel}.",
+                        )
+                    )
+            elif ckey == "cholesterol":
+                sat = nutrition.get("saturated_fat_100g")
+                if isinstance(sat, (int, float)) and sat > 3.5:
+                    conflicts.append(
+                        ConflictItem(
+                            category="disease",
+                            rule=clabel,
+                            matched_term=f"{sat}g sat fat/100g",
+                            severity="hard",
+                            message=f"High saturated fat ({sat}g/100g) conflicts with {clabel}.",
+                        )
+                    )
+
     # 3. Free-text ingredients to avoid
     for raw_avoid in profile.avoid_ingredients:
         term = raw_avoid.strip()
@@ -395,13 +538,21 @@ def evaluate_profile_rules(
     score_cap: Optional[int] = None
     cap_reason: Optional[str] = None
 
-    has_hard_allergy = any(c.category == "allergy" and c.severity == "hard" for c in conflicts)
+    has_hard_allergy = any(
+        (c.category == "allergy" or (c.category == "disease" and "celiac" in c.rule.lower()))
+        and c.severity == "hard"
+        for c in conflicts
+    )
+    has_hard_disease = any(c.category == "disease" and c.severity == "hard" for c in conflicts)
     has_hard_diet_or_avoid = any(c.category in ("diet", "avoid") and c.severity == "hard" for c in conflicts)
     has_trace_allergy = any(c.severity == "trace" for c in conflicts)
 
     if has_hard_allergy:
         score_cap = 15
-        cap_reason = "Capped at 15/100 due to a direct allergen match in your profile."
+        cap_reason = "Capped at 15/100 due to a direct allergen or celiac match in your profile."
+    elif has_hard_disease:
+        score_cap = 20
+        cap_reason = "Capped at 20/100 due to a health-condition conflict in your profile."
     elif has_hard_diet_or_avoid:
         score_cap = 25
         cap_reason = "Capped at 25/100 due to a diet or avoided-ingredient conflict."
@@ -461,9 +612,21 @@ def build_quantity_gauges(
 
     goals_set = {g.strip().lower().replace("-", "_").replace(" ", "_") for g in (profile.goals if profile else [])}
     diets_set = {d.strip().lower().replace("-", "_").replace(" ", "_") for d in (profile.diets if profile else [])}
+    diseases_set = {c.strip().lower().replace("-", "_").replace(" ", "_") for c in (profile.diseases if profile else [])}
 
-    sugar_safe = 10.0 if ("less_sugar" in goals_set or "keto" in diets_set or "diabetic_friendly" in diets_set) else 15.0
-    salt_safe = 0.8 if "low_sodium" in diets_set else 1.5
+    if "diabetes" in diseases_set or "pcos" in diseases_set:
+        sugar_safe = 8.0
+    elif "less_sugar" in goals_set or "keto" in diets_set or "diabetic_friendly" in diets_set:
+        sugar_safe = 10.0
+    else:
+        sugar_safe = 15.0
+
+    if "hypertension" in diseases_set or "ckd" in diseases_set or "low_sodium" in diets_set:
+        salt_safe = 0.8
+    else:
+        salt_safe = 1.5
+
+    sat_fat_safe = 3.5 if "cholesterol" in diseases_set else 5.0
 
     def _add_gauge(
         name: str,
@@ -511,11 +674,11 @@ def build_quantity_gauges(
             _add_gauge(
                 "Saturated Fat",
                 float(nutrition["saturated_fat_100g"]),
-                5.0,
+                sat_fat_safe,
                 "g",
                 kind="limit",
                 estimated=False,
-                note="Per 100g · High sat-fat threshold is 5g",
+                note="Per 100g · Heart/cholesterol cap" if sat_fat_safe < 5.0 else "Per 100g · High sat-fat threshold is 5g",
             )
         elif isinstance(nutrition.get("fat_100g"), (int, float)):
             _add_gauge(

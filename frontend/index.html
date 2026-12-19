@@ -9,8 +9,11 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="motion.css">
+    <link rel="stylesheet" href="flux-lines.css">
+    <link rel="stylesheet" href="diet-profile.css">
 </head>
 <body>
+    <div id="fluxLinesBg" class="flux-lines-bg-root" aria-hidden="true"></div>
     <a class="skip-link" href="#mainContent">Skip to main content</a>
 
 
@@ -35,6 +38,10 @@
                         <li><a href="disclaimer.html">Disclaimer</a></li>
                     </ul>
                 </nav>
+
+                <button type="button" class="view-profile-pill-btn" id="viewSavedProfileNavBtn" hidden>
+                    <span>★ Diet Journal</span>
+                </button>
 
                 <button type="button" class="diet-trigger-btn" id="openPrefsNavBtn">
                     <span>My Diet</span>
@@ -113,6 +120,15 @@
                     </div>
                     <button type="button" class="link-btn" id="openPrefsHeroBtn">Configure</button>
                 </div>
+
+                <!-- Post-Save Persistent Profile Summary Button (Allergies, Diseases, Diets, Goals & Ingredients) -->
+                <button type="button" class="rail-profile-summary-btn" id="viewSavedProfileRailBtn" hidden>
+                    <div class="rail-summary-head">
+                        <span>★ Open My Diet Journal</span>
+                        <span>View Plan →</span>
+                    </div>
+                    <div class="rail-summary-tags" id="railProfileTagsList"></div>
+                </button>
             </section>
 
             <!-- Right Column: The Dossier Stage (Scan Result Hero / Add Product / Field Guide) -->
@@ -217,6 +233,9 @@
                 </div>
             </section>
         </div>
+
+        <!-- Post-Save Hand-Crafted Storybook "Diet Profile" Screen -->
+        <section class="storybook-profile-view" id="storybookProfileView" aria-label="Personal Diet Profile Journal" hidden></section>
     </main>
 
     <!-- Camera Barcode Scanner Modal -->
@@ -271,9 +290,26 @@
                 </p>
 
                 <div class="pref-group">
+                    <label class="pref-group-title" for="profileNameInput">Your Name <span style="font-weight:400;text-transform:none;color:var(--graphite);">(optional · for your nourishment journal)</span></label>
+                    <input
+                        type="text"
+                        id="profileNameInput"
+                        class="text-input"
+                        maxlength="60"
+                        placeholder="e.g. Aditya"
+                    >
+                </div>
+
+                <div class="pref-group">
                     <span class="pref-group-title">Allergies &amp; Intolerances</span>
                     <span class="pref-group-sub">Direct hits cap the score at 15/100; "may contain" trace warnings cap at 45/100.</span>
                     <div class="toggle-chip-grid" id="allergyChips" role="group" aria-label="Allergies"></div>
+                </div>
+
+                <div class="pref-group">
+                    <span class="pref-group-title">Diseases &amp; Health Conditions</span>
+                    <span class="pref-group-sub">Flags condition-specific trigger ingredients, sodium, sugars &amp; fats (caps score at 15–20/100).</span>
+                    <div class="toggle-chip-grid" id="diseaseChips" role="group" aria-label="Diseases and health conditions"></div>
                 </div>
 
                 <div class="pref-group">
@@ -284,7 +320,7 @@
 
                 <div class="pref-group">
                     <span class="pref-group-title">Nutrition Goals</span>
-                    <span class="pref-group-sub">Weights AI scoring toward what matters to you.</span>
+                    <span class="pref-group-sub">Weights AI scoring and daily reference targets toward what matters to you.</span>
                     <div class="toggle-chip-grid" id="goalChips" role="group" aria-label="Health goals"></div>
                 </div>
 
@@ -297,6 +333,17 @@
                         class="text-input"
                         maxlength="400"
                         placeholder="palm oil, maltodextrin, carrageenan"
+                    >
+                </div>
+
+                <div class="pref-group">
+                    <label class="pref-group-title" for="likedFoodsInput">Favourite Foods / Staples <span style="font-weight:400;text-transform:none;color:var(--graphite);">(optional)</span></label>
+                    <input
+                        type="text"
+                        id="likedFoodsInput"
+                        class="text-input"
+                        maxlength="300"
+                        placeholder="oats, greek yogurt, almonds, berries"
                     >
                 </div>
 
@@ -331,6 +378,10 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+    <script src="flux-lines.js" defer></script>
+    <script src="count-up.js" defer></script>
+    <script src="doodles.js" defer></script>
+    <script src="diet-profile.js" defer></script>
     <script src="motion.js" defer></script>
     <script src="script.js" defer></script>
 </body>
